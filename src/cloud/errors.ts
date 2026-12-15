@@ -33,5 +33,5 @@ export function friendlyError(e: unknown): string {
     return 'No tienes permiso para hacer esto con tu rol. Pídeselo a un administrador.'
   if (/Password should be at least/i.test(raw)) return 'La contraseña debe tener al menos 6 caracteres.'
   if (/rate limit/i.test(raw)) return 'Demasiados intentos. Espera un momento.'
-  return raw || 'Algo salió mal. Intenta de nuevo.'
+  return raw && raw !== '[object Object]' && raw !== 'undefined' ? raw : 'Algo salió mal. Intenta de nuevo.'
 }
