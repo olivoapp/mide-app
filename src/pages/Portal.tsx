@@ -53,7 +53,7 @@ export default function Portal({ token }: { token: string }) {
 
   return (
     <PublicShell org={data.org} slug={data.slug}>
-      <h1 className="text-2xl font-extrabold">Hola{name ? `, ${name}` : ''} 👋</h1>
+      <h1 className="font-display text-2xl font-semibold tracking-tight">Hola{name ? `, ${name}` : ''} 👋</h1>
       <p className="text-black/60">
         Postulaste a <b>{data.vacancy?.title}</b> el {fmtDate(data.applied_at)}.
       </p>

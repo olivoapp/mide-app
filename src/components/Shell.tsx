@@ -84,12 +84,12 @@ export default function Shell() {
 
   return (
     <div className="min-h-dvh lg:flex">
-      <aside className="no-print sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-black/5 bg-white p-4 lg:flex">
-        <a href={href('/')} className="mb-6 flex items-center gap-2 px-2">
-          <Logo />
+      <aside className="no-print sticky top-0 hidden h-dvh w-64 shrink-0 flex-col bg-ink p-5 text-white lg:flex">
+        <a href={href('/')} className="mb-8 flex items-center gap-3 px-1">
+          <Logo className="size-9" />
           <span className="leading-tight">
-            <span className="block text-base font-extrabold tracking-tight text-brand">TALENT ASSESS</span>
-            <span className="block text-[10px] font-semibold tracking-widest text-accent uppercase">Talent analytics</span>
+            <span className="block text-[15px] font-extrabold tracking-[0.08em]">TALENT ASSESS</span>
+            <span className="block text-[9.5px] font-semibold tracking-[0.28em] text-[#b9c48a] uppercase">Talent analytics</span>
           </span>
         </a>
         <nav className="space-y-1">
@@ -97,24 +97,31 @@ export default function Shell() {
             <a
               key={n.id}
               href={href(`/${n.id}`)}
-              className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold ${section === n.id ? 'bg-brand-soft text-brand' : 'text-black/70 hover:bg-black/5'}`}
+              className={`relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${section === n.id ? 'bg-white/10 text-white' : 'text-white/55 hover:bg-white/5 hover:text-white'}`}
             >
+              {section === n.id && <span className="absolute top-2 bottom-2 left-0 w-[3px] rounded-full bg-[#b9c48a]" />}
               <Icon d={n.icon} />
               {n.label}
             </a>
           ))}
         </nav>
-        <div className="mt-auto truncate px-2 text-xs text-black/50">{membership.org.name}</div>
+        <a href={href('/equipo')} className="mt-auto flex items-center gap-3 rounded-xl border border-white/10 p-3 hover:bg-white/5">
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand font-display text-base font-semibold">{(membership.display_name || membership.org.name).charAt(0).toUpperCase()}</span>
+          <span className="min-w-0 leading-tight">
+            <span className="block truncate text-sm font-semibold">{membership.display_name || 'Mi cuenta'}</span>
+            <span className="block truncate text-xs text-white/50">{membership.org.name}</span>
+          </span>
+        </a>
       </aside>
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-3.5 pt-3 pb-24 lg:px-8 lg:pt-6 lg:pb-10">{page}</main>
 
-      <nav className="no-print fixed inset-x-0 bottom-0 z-40 flex border-t border-black/5 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
+      <nav className="no-print fixed inset-x-0 bottom-0 z-40 flex border-t border-black/[0.06] bg-white/90 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-16px_rgb(21_21_19/0.25)] backdrop-blur-xl lg:hidden">
         {nav.map((n) => (
           <a
             key={n.id}
             href={href(`/${n.id}`)}
-            className={`flex flex-1 flex-col items-center gap-0.5 py-2.5 text-xs font-semibold ${section === n.id ? 'text-brand' : 'text-black/50'}`}
+            className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 py-2 text-[10.5px] font-semibold ${section === n.id ? 'text-brand' : 'text-black/45'}`}
           >
             <Icon d={n.icon} />
             {n.label}

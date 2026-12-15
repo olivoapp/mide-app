@@ -28,7 +28,7 @@ export default function Jobs({ slug }: { slug: string }) {
 
   return (
     <PublicShell org={data.org} slug={data.slug}>
-      <h1 className="text-3xl font-extrabold tracking-tight">Vacantes disponibles</h1>
+      <h1 className="font-display text-3xl font-semibold tracking-tight">Vacantes disponibles</h1>
       <p className="mt-1 text-black/60">Postula en pocos minutos desde tu celular. No necesitas crear cuenta.</p>
       {(data.jobs?.length ?? 0) > 4 && <Input className="mt-4" placeholder="Buscar por cargo, área o ciudad" value={q} onChange={(e) => setQ(e.target.value)} />}
       <div className="mt-6 space-y-3">

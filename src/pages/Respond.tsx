@@ -73,7 +73,7 @@ function Message({ title, children }: { title: string; children: React.ReactNode
     <div className="mx-auto max-w-md px-4 py-16">
       <Logo className="mx-auto mb-6 size-12" />
       <Card className="text-center">
-        <h1 className="text-xl font-bold">{title}</h1>
+        <h1 className="font-display text-xl font-semibold tracking-tight">{title}</h1>
         <div className="mt-2 text-black/70">{children}</div>
       </Card>
     </div>

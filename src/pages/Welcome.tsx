@@ -33,7 +33,7 @@ export default function Welcome({ defaultName, onDone }: { defaultName: string; 
       <div className="mb-8 flex items-center gap-3">
         <Logo className="size-10" />
         <div>
-          <h1 className="text-2xl font-extrabold">¡Bienvenido a TALENT ASSESS!</h1>
+          <h1 className="font-display text-2xl font-semibold tracking-tight">¡Bienvenido a TALENT ASSESS!</h1>
           <p className="text-black/60">Primero, dinos dónde trabajas.</p>
         </div>
       </div>

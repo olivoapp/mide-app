@@ -1,8 +1,11 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/manrope';
+@import '@fontsource-variable/fraunces';
 
 @theme {
   --font-sans: 'Manrope Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Fraunces Variable', ui-serif, Georgia, serif;
+  --shadow-soft: 0 1px 2px rgb(21 21 19 / 0.04), 0 12px 32px -18px rgb(21 21 19 / 0.18);
   /* Paleta Olivo: verde oliva, borgoña, negro y crema. */
   --color-brand: #56652a;
   --color-brand-dark: #424e1f;
@@ -18,6 +21,18 @@ body {
   background: var(--color-paper);
   color: var(--color-ink);
   -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: 'tnum' 0;
+}
+
+/* Fondo crema con un brillo oliva muy suave: da profundidad sin distraer. */
+body {
+  background-image: radial-gradient(1200px 600px at 100% -10%, rgb(86 101 42 / 0.07), transparent 60%), radial-gradient(900px 500px at -10% 110%, rgb(122 31 46 / 0.05), transparent 60%);
+  background-attachment: fixed;
+}
+
+::selection {
+  background: rgb(86 101 42 / 0.2);
 }
 
 input,
@@ -32,6 +47,7 @@ select {
   }
   body {
     background: white;
+    background-image: none;
   }
   .print-plain {
     box-shadow: none !important;

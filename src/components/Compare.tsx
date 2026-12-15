@@ -28,7 +28,7 @@ export default function Compare({ vacancy, rows }: { vacancy: Vacancy; rows: Ran
         {rows.length > 1 && <span className="w-full text-xs text-black/40 sm:hidden">Desliza la tabla hacia los lados para ver a todos →</span>}
       </div>
       <div className="hidden print:block">
-        <h1 className="text-xl font-bold">Comparación de candidatos · {vacancy.title}</h1>
+        <h1 className="font-display text-xl font-semibold tracking-tight">Comparación de candidatos · {vacancy.title}</h1>
       </div>
       <Card className="overflow-x-auto p-0 print-plain">
         <table className="w-full border-separate border-spacing-0 px-3 sm:px-5">

@@ -48,7 +48,7 @@ export default function JobPage({ id, applying }: { id: string; applying: boolea
       <a href={href(`/empleos/${data.slug}`)} className="text-sm font-semibold text-brand">
         ← Todas las vacantes
       </a>
-      <h1 className="mt-2 text-3xl font-extrabold tracking-tight">{j.title}</h1>
+      <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight">{j.title}</h1>
       <div className="mt-2 flex flex-wrap gap-2">
         {[j.area, j.location, j.modality, j.contract].filter(Boolean).map((x) => (
           <Badge key={x}>{x}</Badge>
@@ -141,7 +141,7 @@ function ApplyWizard({ data }: { data: JobData }) {
       <PublicShell org={data.org} slug={data.slug}>
         <Card className="py-8 text-center">
           <div className="text-5xl">🎉</div>
-          <h1 className="mt-3 text-2xl font-extrabold">{done.new ? '¡Postulación enviada!' : 'Ya habías postulado a esta vacante'}</h1>
+          <h1 className="mt-3 font-display text-2xl font-semibold tracking-tight">{done.new ? '¡Postulación enviada!' : 'Ya habías postulado a esta vacante'}</h1>
           <p className="mx-auto mt-2 max-w-md text-black/60">
             {done.evaluations > 0
               ? `Ahora completa ${done.evaluations === 1 ? 'tu evaluación' : `tus ${done.evaluations} evaluaciones`} en tu portal de candidato.`
@@ -164,7 +164,7 @@ function ApplyWizard({ data }: { data: JobData }) {
       <a href={href(`/empleo/${j.id}`)} className="text-sm font-semibold text-brand">
         ← {j.title}
       </a>
-      <h1 className="mt-2 text-2xl font-extrabold">Postular a {j.title}</h1>
+      <h1 className="mt-2 font-display text-2xl font-semibold tracking-tight">Postular a {j.title}</h1>
       <ol className="mt-4 flex gap-1">
         {STEPS.map((s, i) => (
           <li key={s.id} className={`h-1.5 flex-1 rounded-full ${i <= step ? 'bg-brand' : 'bg-black/10'}`} />
