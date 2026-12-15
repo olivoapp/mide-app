@@ -1,0 +1,90 @@
+import { useEffect, type ReactNode } from 'react'
+import { watchResponses } from '../cloud/api'
+import { useApp } from '../app/context'
+import { toast } from '../lib/toast'
+import { href, useRoute } from '../router'
+import { Logo } from './ui'
+import Home from '../pages/Home'
+import Tests from '../pages/Tests'
+import TestPage from '../pages/TestPage'
+import ResponseDetail from '../pages/ResponseDetail'
+import Team from '../pages/Team'
+import Preview from '../pages/Preview'
+
+const NAV = [
+  { id: '', label: 'Inicio', icon: 'M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z' },
+  { id: 'pruebas', label: 'Pruebas', icon: 'M9 4h6m-7 3h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm1 5h6m-6 4h4' },
+  { id: 'equipo', label: 'Equipo', icon: 'M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm13 9v-1a4 4 0 0 0-3-3.9M16 4.1a3 3 0 0 1 0 5.8' },
+]
+
+function Icon({ d }: { d: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <path d={d} />
+    </svg>
+  )
+}
+
+export default function Shell() {
+  const { membership } = useApp()
+  const route = useRoute()
+  const [p0, p1, p2] = route.parts
+  const section = p0 === 'prueba' || p0 === 'respuesta' || p0 === 'vista' ? 'pruebas' : (p0 ?? '')
+
+  // Aviso en vivo cuando alguien termina.
+  useEffect(
+    () =>
+      watchResponses(membership.org.id, (r) => {
+        toast(`✅ ${r.respondent_name || 'Alguien'} terminó una prueba${r.score?.overall != null ? ` · ${Math.round(r.score.overall)} puntos` : ''}`)
+        window.dispatchEvent(new CustomEvent('mide:response'))
+      }),
+    [membership.org.id],
+  )
+
+  let page: ReactNode
+  if (p0 === 'pruebas') page = <Tests />
+  else if (p0 === 'prueba' && p1) page = <TestPage id={p1} tab={p2} />
+  else if (p0 === 'respuesta' && p1) page = <ResponseDetail id={p1} />
+  else if (p0 === 'vista' && p1) page = <Preview id={p1} />
+  else if (p0 === 'equipo') page = <Team />
+  else page = <Home />
+
+  return (
+    <div className="min-h-dvh lg:flex">
+      <aside className="no-print sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-black/5 bg-white p-4 lg:flex">
+        <a href={href('/')} className="mb-6 flex items-center gap-2 px-2">
+          <Logo />
+          <span className="text-xl font-extrabold">Mide</span>
+        </a>
+        <nav className="space-y-1">
+          {NAV.map((n) => (
+            <a
+              key={n.id}
+              href={href(`/${n.id}`)}
+              className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold ${section === n.id ? 'bg-brand-soft text-brand' : 'text-black/70 hover:bg-black/5'}`}
+            >
+              <Icon d={n.icon} />
+              {n.label}
+            </a>
+          ))}
+        </nav>
+        <div className="mt-auto truncate px-2 text-xs text-black/50">{membership.org.name}</div>
+      </aside>
+
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-4 pb-28 lg:px-8 lg:pt-8 lg:pb-12">{page}</main>
+
+      <nav className="no-print fixed inset-x-0 bottom-0 z-40 flex border-t border-black/5 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
+        {NAV.map((n) => (
+          <a
+            key={n.id}
+            href={href(`/${n.id}`)}
+            className={`flex flex-1 flex-col items-center gap-0.5 py-2.5 text-xs font-semibold ${section === n.id ? 'text-brand' : 'text-black/50'}`}
+          >
+            <Icon d={n.icon} />
+            {n.label}
+          </a>
+        ))}
+      </nav>
+    </div>
+  )
+}

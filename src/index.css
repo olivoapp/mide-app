@@ -1,0 +1,39 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/manrope';
+
+@theme {
+  --font-sans: 'Manrope Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-brand: #1d4e5f;
+  --color-brand-dark: #133845;
+  --color-brand-soft: #e3eef0;
+  --color-accent: #e0a526;
+  --color-accent-soft: #fbf1d9;
+  --color-ink: #14181b;
+  --color-paper: #f5f6f4;
+}
+
+html,
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
+input,
+textarea,
+select {
+  font-size: 16px; /* evita el zoom en iPhone */
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: white;
+  }
+  .print-plain {
+    box-shadow: none !important;
+    border: none !important;
+  }
+}
