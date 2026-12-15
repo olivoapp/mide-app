@@ -9,6 +9,8 @@ Lee esto antes de tocar el código. Antes se llamaba "Mide"; el nombre interno `
 - Base de datos: `supabase/schema.sql` (idempotente). RLS con `mide_is_member`/`mide_is_admin`; lo público va por funciones `security definer` (`mide_open`, `mide_start`, `mide_submit`, `mide_jobs`, `mide_job`, `mide_apply`, `mide_portal`, `mide_portal_update`, `mide_portal_delete`). **La calificación se hace en la base** (`mide_score`); las respuestas correctas nunca salen (`mide_public_questions`). Si cambias el SQL: `npm run test:db` (Postgres local, `supabase/tests/`) y recuérdale a Daniel ejecutarlo de nuevo en Supabase.
 - Supabase: mismo proyecto de Olivo (`kqiuezpsagqsnyldpabh`); URL y clave publishable en `src/cloud/client.ts` (públicas). Nunca pedir ni usar la `service_role`.
 - Reglas del producto: no copiar pruebas protegidas ni presentar las propias como certificadas; no simular integraciones que no existen; personalidad o integridad nunca descartan solas; datos personales según LOPDP (consentimiento con versión en `src/lib/consent.ts`, el candidato puede borrar sus datos).
+- Manual de uso: `public/manual/index.html` (capturas en `public/manual/img/`, con datos inventados). Si cambian pantallas importantes, actualizarlo.
+- Comparte dominio con Olivo (`olivoapp.github.io`): el service worker de Olivo solo responde en la raíz para no tapar `/mide-app/`. La app se compila para iOS 14+ (`build.target` en `vite.config.ts`) y muestra el error en pantalla si no arranca.
 - `npm run check` debe pasar antes de cada push.
 - Nunca guardar contraseñas ni datos personales reales en el repo.
 
