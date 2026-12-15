@@ -867,3 +867,92 @@ begin
     alter publication supabase_realtime add table public.mide_applications;
   end if;
 end $$;
+
+-- =====================================================================
+-- NÓMINA (rol de pagos, Ecuador). Datos muy sensibles: solo el
+-- administrador o quien él autorice (mide_members.payroll).
+-- =====================================================================
+
+alter table public.mide_members add column if not exists payroll boolean not null default false;
+
+-- ¿Tiene acceso a nómina? (el administrador siempre).
+create or replace function public.mide_can_payroll(o uuid) returns boolean
+language sql stable security definer set search_path = public, extensions as $$
+  select exists (select 1 from mide_members where org_id = o and user_id = auth.uid() and (role = 'admin' or payroll))
+$$;
+
+-- El acceso propio tal como está guardado (para que nadie se lo dé a sí mismo).
+create or replace function public.mide_payroll_flag(o uuid) returns boolean
+language sql stable security definer set search_path = public, extensions as $$
+  select coalesce((select payroll from mide_members where org_id = o and user_id = auth.uid()), false)
+$$;
+
+drop policy if exists mide_members_update on public.mide_members;
+create policy mide_members_update on public.mide_members for update to authenticated
+  using (mide_is_admin(org_id) or user_id = auth.uid())
+  with check (mide_is_admin(org_id) or (user_id = auth.uid() and role = mide_role(org_id) and payroll = mide_payroll_flag(org_id)));
+grant update (display_name, role, payroll) on public.mide_members to authenticated;
+
+-- Empleados.
+create table if not exists public.mide_employees (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references public.mide_orgs on delete cascade,
+  full_name text not null check (length(trim(full_name)) between 1 and 160),
+  id_number text not null default '',
+  position text not null default '',
+  area text not null default '',
+  email text not null default '',
+  start_date date not null default current_date,
+  end_date date,
+  salary numeric(12, 2) not null default 0 check (salary >= 0 and salary <= 1000000),
+  region text not null default 'sierra' check (region in ('sierra', 'costa')),
+  -- true: se paga cada mes en el rol; false: se acumula y se paga en la fecha de ley.
+  d13_monthly boolean not null default false,
+  d14_monthly boolean not null default false,
+  reserve_monthly boolean not null default false,
+  candidate_id uuid references public.mide_candidates on delete set null,
+  notes text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists mide_emp_org_idx on public.mide_employees (org_id);
+
+-- Roles de pago por mes: lo que se escribió (inputs) y el cálculo guardado (lines).
+create table if not exists public.mide_payroll_runs (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references public.mide_orgs on delete cascade,
+  period date not null check (extract(day from period) = 1),
+  status text not null default 'borrador' check (status in ('borrador', 'cerrado')),
+  inputs jsonb not null default '{}'::jsonb,
+  lines jsonb not null default '[]'::jsonb,
+  totals jsonb not null default '{}'::jsonb,
+  created_by uuid default auth.uid(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (org_id, period)
+);
+
+alter table public.mide_employees enable row level security;
+alter table public.mide_payroll_runs enable row level security;
+revoke all on public.mide_employees, public.mide_payroll_runs from anon;
+
+drop policy if exists mide_emp_all on public.mide_employees;
+create policy mide_emp_all on public.mide_employees for all to authenticated
+  using (mide_can_payroll(org_id)) with check (mide_can_payroll(org_id));
+drop policy if exists mide_run_all on public.mide_payroll_runs;
+create policy mide_run_all on public.mide_payroll_runs for all to authenticated
+  using (mide_can_payroll(org_id)) with check (mide_can_payroll(org_id));
+
+-- Un rol cerrado ya no se cambia (solo se puede reabrir).
+create or replace function public.mide_run_guard() returns trigger
+language plpgsql set search_path = public, extensions as $$
+begin
+  if tg_op = 'UPDATE' and old.status = 'cerrado' and new.status = 'cerrado' then
+    raise exception 'rol_cerrado';
+  end if;
+  if tg_op = 'DELETE' and old.status = 'cerrado' then raise exception 'rol_cerrado'; end if;
+  if tg_op = 'UPDATE' then new.updated_at := now(); end if;
+  return coalesce(new, old);
+end $$;
+drop trigger if exists mide_run_guard on public.mide_payroll_runs;
+create trigger mide_run_guard before update or delete on public.mide_payroll_runs for each row execute function public.mide_run_guard();

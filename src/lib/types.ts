@@ -148,6 +148,8 @@ export interface Member {
   role: import('./roles').Role
   display_name: string
   email: string | null
+  /** Acceso a nómina (el administrador siempre lo tiene). */
+  payroll?: boolean
   joined_at: string
 }
 

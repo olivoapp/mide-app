@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { changePassword, getInviteCode, listMembers, newInviteCode, removeMember, updateOrg, setDisplayName, setMemberRole, signOut } from '../cloud/api'
+import { changePassword, getInviteCode, listMembers, newInviteCode, removeMember, updateOrg, setDisplayName, setMemberPayroll, setMemberRole, signOut } from '../cloud/api'
 import { friendlyError } from '../cloud/errors'
 import { useApp } from '../app/context'
 import { useAsync } from '../app/useAsync'
@@ -123,6 +123,19 @@ export default function Team() {
                           </option>
                         ))}
                       </Select>
+                      {m.role !== 'admin' && (
+                        <label className="flex cursor-pointer items-center gap-2 rounded-xl px-2 py-1.5 text-xs font-semibold text-black/70 ring-1 ring-black/10" title="Puede ver y hacer los roles de pago">
+                          <input
+                            type="checkbox"
+                            className="size-4 accent-[#56652a]"
+                            checked={!!m.payroll}
+                            onChange={(e) =>
+                              run('pay', async () => (await setMemberPayroll(org.id, m.user_id, e.target.checked), reload()), e.target.checked ? 'Ahora tiene acceso a nómina.' : 'Ya no tiene acceso a nómina.')
+                            }
+                          />
+                          Nómina
+                        </label>
+                      )}
                       <Button
                         variant="danger"
                         className="px-3 py-1.5"
@@ -132,7 +145,10 @@ export default function Team() {
                       </Button>
                     </>
                   ) : (
-                    <Badge tone={ROLES[m.role]?.tone ?? 'gray'}>{roleLabel(m.role)}</Badge>
+                    <span className="flex gap-1.5">
+                      <Badge tone={ROLES[m.role]?.tone ?? 'gray'}>{roleLabel(m.role)}</Badge>
+                      {m.role !== 'admin' && m.payroll && <Badge tone="blue">Nómina</Badge>}
+                    </span>
                   )}
                 </li>
               ))}
@@ -145,7 +161,7 @@ export default function Team() {
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-xs text-black/40">Quien entra con el código empieza como Reclutador; el administrador le cambia el rol.</p>
+          <p className="mt-2 text-xs text-black/40">Quien entra con el código empieza como Reclutador; el administrador le cambia el rol. <b>Nómina</b> solo la ven los administradores y a quienes les marques la casilla. Los candidatos nunca entran aquí: usan solo sus links.</p>
         </Card>
 
         <Card className="space-y-4">

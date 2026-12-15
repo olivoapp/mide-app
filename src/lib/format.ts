@@ -37,3 +37,7 @@ export const fmtYears = (y: number) => (y <= 0 ? 'sin experiencia' : `${fmtNum(y
 
 /** "1 prueba", "3 pruebas". */
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+const moneyFmt = new Intl.NumberFormat('es-EC', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+/** Dólares con formato de Ecuador: $1.234,56 */
+export const fmtMoney = (x: number | null | undefined) => (x == null || !Number.isFinite(x) ? '—' : `${x < 0 ? '-' : ''}$${moneyFmt.format(Math.abs(x))}`)

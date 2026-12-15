@@ -4,7 +4,7 @@ import { useApp } from '../app/context'
 import { toast } from '../lib/toast'
 import { href, useRoute } from '../router'
 import { Empty, Logo } from './ui'
-import { canEdit } from '../lib/roles'
+import { canEdit, canPayroll } from '../lib/roles'
 import Home from '../pages/Home'
 import Tests from '../pages/Tests'
 import TestPage from '../pages/TestPage'
@@ -16,12 +16,15 @@ import VacancyPage from '../pages/VacancyPage'
 import ApplicationPage from '../pages/ApplicationPage'
 import Candidates from '../pages/Candidates'
 import CandidatePage from '../pages/CandidatePage'
+import Payroll from '../pages/Payroll'
+import PayrollRunPage from '../pages/PayrollRunPage'
 
 const NAV = [
   { id: '', label: 'Inicio', icon: 'M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z' },
   { id: 'vacantes', label: 'Vacantes', icon: 'M9 6V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1m-11 0h16a1 1 0 0 1 1 1v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a1 1 0 0 1 1-1zm-1 6h18' },
   { id: 'candidatos', label: 'Candidatos', icon: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z' },
   { id: 'pruebas', label: 'Pruebas', icon: 'M9 4h6m-7 3h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm1 5h6m-6 4h4' },
+  { id: 'nomina', label: 'Nómina', icon: 'M3 7h18v12H3zM3 11h18M7 15h3' },
   { id: 'equipo', label: 'Equipo', icon: 'M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm13 9v-1a4 4 0 0 0-3-3.9M16 4.1a3 3 0 0 1 0 5.8' },
 ]
 
@@ -57,11 +60,16 @@ export default function Shell() {
   )
 
   const editor = canEdit(membership.role)
-  const nav = NAV.filter((n) => editor || n.id !== 'pruebas')
+  const payroll = canPayroll(membership)
+  const nav = NAV.filter((n) => (editor || n.id !== 'pruebas') && (payroll || n.id !== 'nomina'))
 
   let page: ReactNode
   if (!editor && (p0 === 'pruebas' || p0 === 'prueba' || p0 === 'vista'))
     page = <Empty title="Esta sección no es para tu rol">Como jefe de área ves las vacantes y los candidatos. Las pruebas las maneja el equipo de selección.</Empty>
+  else if (p0 === 'nomina' && !payroll)
+    page = <Empty title="No tienes acceso a nómina">Pídele a un administrador que te dé acceso en Equipo.</Empty>
+  else if (p0 === 'nomina' && p1 === 'rol' && p2) page = <PayrollRunPage key={p2} ym={p2} />
+  else if (p0 === 'nomina') page = <Payroll tab={p1} />
   else if (p0 === 'pruebas') page = <Tests />
   else if (p0 === 'prueba' && p1) page = <TestPage id={p1} tab={p2} />
   else if (p0 === 'respuesta' && p1) page = <ResponseDetail id={p1} />
@@ -99,7 +107,7 @@ export default function Shell() {
         <div className="mt-auto truncate px-2 text-xs text-black/50">{membership.org.name}</div>
       </aside>
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-4 pb-28 lg:px-8 lg:pt-8 lg:pb-12">{page}</main>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-3.5 pt-3 pb-24 lg:px-8 lg:pt-6 lg:pb-10">{page}</main>
 
       <nav className="no-print fixed inset-x-0 bottom-0 z-40 flex border-t border-black/5 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
         {nav.map((n) => (

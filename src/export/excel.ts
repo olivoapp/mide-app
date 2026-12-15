@@ -13,7 +13,7 @@ export async function exportExcel(test: Test, responses: ResponseRow[], org: str
   const header = (ws: import('exceljs').Worksheet) => {
     const r = ws.getRow(1)
     r.font = { bold: true, color: { argb: 'FFFFFFFF' } }
-    r.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1D4E5F' } }
+    r.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF56652A' } }
     ws.views = [{ state: 'frozen', ySplit: 1 }]
   }
 

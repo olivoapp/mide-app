@@ -36,7 +36,7 @@ export function LinkButton({ href, variant = 'primary', className, children, ...
 }
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cx('rounded-2xl bg-white p-5 shadow-sm ring-1 ring-black/5', className)}>{children}</div>
+  return <div className={cx('rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5 lg:p-5', className)}>{children}</div>
 }
 
 export function Label({ children, hint }: { children: ReactNode; hint?: ReactNode }) {
@@ -48,7 +48,7 @@ export function Label({ children, hint }: { children: ReactNode; hint?: ReactNod
   )
 }
 
-const inputCls = 'w-full rounded-xl border border-black/15 bg-white px-3 py-2.5 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20'
+const inputCls = 'w-full rounded-xl border border-black/15 bg-white px-3 py-2 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20'
 
 export function Input({ label, hint, className, ...p }: InputHTMLAttributes<HTMLInputElement> & { label?: ReactNode; hint?: ReactNode }) {
   const input = <input {...p} className={cx(inputCls, className)} />
@@ -186,9 +186,9 @@ export function ErrorBox({ children }: { children: ReactNode }) {
 
 export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) {
   return (
-    <div className="rounded-2xl bg-white p-4 ring-1 ring-black/5">
-      <div className="text-xs font-semibold tracking-wide text-black/50 uppercase">{label}</div>
-      <div className="mt-1 text-2xl font-extrabold tabular-nums">{value}</div>
+    <div className="rounded-2xl bg-white p-3 ring-1 ring-black/5 lg:p-4">
+      <div className="text-[11px] font-semibold tracking-wide text-black/50 uppercase">{label}</div>
+      <div className="mt-0.5 text-xl font-extrabold tabular-nums lg:text-2xl">{value}</div>
       {hint && <div className="mt-0.5 text-xs text-black/50">{hint}</div>}
     </div>
   )
@@ -244,7 +244,7 @@ export function Logo({ className = 'size-8' }: { className?: string }) {
 
 export function PageHeader({ title, back, subtitle, actions }: { title: ReactNode; back?: string; subtitle?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="mb-6">
+    <div className="mb-4 lg:mb-6">
       {back && (
         <a href={href(back)} className="no-print mb-2 inline-block text-sm font-semibold text-brand">
           ← Atrás
@@ -252,8 +252,8 @@ export function PageHeader({ title, back, subtitle, actions }: { title: ReactNod
       )}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-2xl font-extrabold tracking-tight lg:text-3xl">{title}</h1>
-          {subtitle && <div className="mt-1 text-black/60">{subtitle}</div>}
+          <h1 className="text-xl font-extrabold tracking-tight lg:text-3xl">{title}</h1>
+          {subtitle && <div className="mt-1 text-sm text-black/60 lg:text-base">{subtitle}</div>}
         </div>
         {actions && <div className="no-print flex flex-wrap gap-2">{actions}</div>}
       </div>

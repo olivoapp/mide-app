@@ -1,5 +1,6 @@
 import type { RealtimeChannel, Session } from '@supabase/supabase-js'
 import type { AnswerValue, AppEvent, Application, Candidate, Invitation, Member, Org, PortalData, PublicJob, PublicTest, ResponseRow, Test, Vacancy } from '../lib/types'
+import type { Employee, PayrollInput, PayrollLine, PayrollTotals } from '../lib/payroll'
 import type { Profile } from '../lib/profile'
 import { supabase } from './client'
 
@@ -44,17 +45,16 @@ export interface Membership {
   org: Org
   role: Member['role']
   display_name: string
+  payroll: boolean
 }
 
 export async function myMemberships(userId: string): Promise<Membership[]> {
-  const rows = ok(
-    await sb()
-      .from('mide_members')
-      .select('role, display_name, mide_orgs(id, name, slug, contact_email)')
-      .eq('user_id', userId)
-      .order('joined_at'),
-  ) as unknown as { role: Member['role']; display_name: string; mide_orgs: Org }[]
-  return rows.filter((r) => r.mide_orgs).map((r) => ({ org: r.mide_orgs, role: r.role, display_name: r.display_name }))
+  const q = (cols: string) => sb().from('mide_members').select(`role, display_name, ${cols}mide_orgs(id, name, slug, contact_email)`).eq('user_id', userId).order('joined_at')
+  let r = await q('payroll, ')
+  // Si todavía no se corrió la parte de nómina del SQL, la app sigue funcionando (sin nómina para no administradores).
+  if (r.error && (r.error as { code?: string }).code === '42703') r = await q('')
+  const rows = ok(r) as unknown as { role: Member['role']; display_name: string; payroll: boolean | null; mide_orgs: Org }[]
+  return rows.filter((r) => r.mide_orgs).map((r) => ({ org: r.mide_orgs, role: r.role, display_name: r.display_name, payroll: !!r.payroll }))
 }
 
 export async function createOrg(name: string, displayName: string): Promise<string> {
@@ -328,4 +328,68 @@ export async function updatePortal(token: string, profile: Profile, cvPath: stri
 
 export async function deletePortal(token: string) {
   ok(await sb().rpc('mide_portal_delete', { p_token: token }))
+}
+
+// ---------- Nómina ----------
+
+export async function setMemberPayroll(orgId: string, userId: string, payroll: boolean) {
+  ok(await sb().from('mide_members').update({ payroll }).eq('org_id', orgId).eq('user_id', userId))
+}
+
+export type EmployeeDraft = Omit<Employee, 'id' | 'org_id' | 'created_at' | 'updated_at'>
+
+const toEmployee = (r: Employee): Employee => ({ ...r, salary: Number(r.salary) })
+
+export async function listEmployees(orgId: string): Promise<Employee[]> {
+  return (ok(await sb().from('mide_employees').select('*').eq('org_id', orgId).order('full_name')) as Employee[]).map(toEmployee)
+}
+
+export async function saveEmployee(orgId: string, id: string | null, d: EmployeeDraft): Promise<Employee> {
+  const row = { ...d, end_date: d.end_date || null, updated_at: new Date().toISOString() }
+  const q = id
+    ? sb().from('mide_employees').update(row).eq('id', id).select().single()
+    : sb().from('mide_employees').insert({ ...row, org_id: orgId }).select().single()
+  return toEmployee(ok(await q) as Employee)
+}
+
+export async function deleteEmployee(id: string) {
+  ok(await sb().from('mide_employees').delete().eq('id', id))
+}
+
+export interface PayrollRun {
+  id: string
+  org_id: string
+  period: string
+  status: 'borrador' | 'cerrado'
+  inputs: Record<string, PayrollInput>
+  lines: PayrollLine[]
+  totals: Partial<PayrollTotals>
+  created_at: string
+  updated_at: string
+}
+
+export async function listRuns(orgId: string): Promise<PayrollRun[]> {
+  return ok(await sb().from('mide_payroll_runs').select('*').eq('org_id', orgId).order('period', { ascending: false })) as PayrollRun[]
+}
+
+export async function getRun(orgId: string, period: string): Promise<PayrollRun | null> {
+  return ok(await sb().from('mide_payroll_runs').select('*').eq('org_id', orgId).eq('period', period).maybeSingle()) as PayrollRun | null
+}
+
+export async function saveRun(orgId: string, period: string, patch: Pick<PayrollRun, 'inputs' | 'lines' | 'totals'> & { status?: PayrollRun['status'] }): Promise<PayrollRun> {
+  return ok(
+    await sb()
+      .from('mide_payroll_runs')
+      .upsert({ org_id: orgId, period, ...patch }, { onConflict: 'org_id,period' })
+      .select()
+      .single(),
+  ) as PayrollRun
+}
+
+export async function setRunStatus(id: string, status: PayrollRun['status']): Promise<PayrollRun> {
+  return ok(await sb().from('mide_payroll_runs').update({ status }).eq('id', id).select().single()) as PayrollRun
+}
+
+export async function deleteRun(id: string) {
+  ok(await sb().from('mide_payroll_runs').delete().eq('id', id))
 }

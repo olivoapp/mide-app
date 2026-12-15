@@ -29,3 +29,6 @@ export function hiddenResultsText(r: string): string {
     ? 'Como jefe de área ves solo los resultados de pruebas con respuestas correctas.'
     : 'Los resultados de personalidad solo los ven psicólogos y administradores.'
 }
+
+/** Nómina: el administrador siempre; los demás solo si él les dio acceso. */
+export const canPayroll = (m: { role: string; payroll?: boolean }) => m.role === 'admin' || !!m.payroll

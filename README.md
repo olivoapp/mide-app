@@ -43,9 +43,20 @@ App web para **publicar vacantes, recibir postulaciones, evaluar candidatos y em
 
 Los permisos se cumplen en la base de datos, no solo en la pantalla.
 
+### Nómina (fase 4)
+
+Solo para administradores y a quienes el administrador les marque "Nómina" en Equipo. Los candidatos nunca la ven.
+
+- **Empleados:** sueldo, ingreso y salida, región, décimos y fondos de reserva mensuales o acumulados.
+- **Roles de pago:** se calculan solos cada mes (IESS, décimos, fondos de reserva); tú escribes horas extra, comisiones y descuentos. Guardar, cerrar, Excel y roles individuales para imprimir y firmar.
+- **Calculadoras:** horas extra, décimos, vacaciones, liquidación (renuncia, despido, mutuo acuerdo) y utilidades.
+- **Ley y fechas:** reglas del Código del Trabajo y calendario de pagos.
+
+Es una ayuda de cálculo: revísalo con tu contador.
+
 ### Próximas fases
 
-Nómina (en construcción), recordatorios automáticos por correo, lectura de CV con IA (necesita una clave de API) y pruebas psicométricas con licencia (se compran a sus dueños; no se copian).
+Recordatorios automáticos por correo, lectura de CV con IA (necesita una clave de API) y pruebas psicométricas con licencia (se compran a sus dueños; no se copian).
 
 ## Cómo ponerla a funcionar
 

@@ -17,8 +17,9 @@ Lee esto antes de tocar el código. Antes se llamaba "Mide"; el nombre interno `
 1. Vacantes y postulación: **hecha**.
 2. Ranking de ajuste al perfil con pesos y comparación de finalistas: **hecha** (`src/lib/fit.ts`, `src/lib/rank.ts`, `Ranking.tsx`, `Compare.tsx`). El ajuste usa experiencia, estudios, conocimientos y pruebas con respuesta correcta; las de personalidad u opinión no suman (solo se muestran). Pesos por vacante en `mide_vacancies.weights`.
 3. Roles: **hecha**. `admin`, `psicologo`, `reclutador` (por defecto al unirse; los antiguos `miembro` se convierten), `jefe`. Se cumplen en la base: `mide_role`, `mide_can_edit`, `mide_can_see_results` (personalidad = prueba de selección sin respuestas correctas: solo admin y psicólogo; el jefe solo ve pruebas con nota) y el trigger `mide_app_guard` (el jefe no cambia estados). El código de invitación solo lo lee el admin (`mide_invite_code`). En pantalla: `src/lib/roles.ts`.
-4. Recordatorios y correos automáticos a candidatos (Edge Function + Resend).
-5. IA para leer CV (necesita clave de API) y pruebas con licencia.
+4. Nómina: **hecha**. Solo admin y quien tenga `mide_members.payroll` (casilla "Nómina" en Equipo; `mide_can_payroll`). Tablas `mide_employees` y `mide_payroll_runs` (un rol por mes; cerrado no se cambia: trigger `mide_run_guard`). Cálculos en `src/lib/payroll.ts` (rol: IESS 9,45/12,15 %, fondos desde el mes 13, décimos mensuales o acumulados) y `src/lib/labor.ts` (horas extra, décimos, vacaciones, liquidación, utilidades), con pruebas. Pantallas: `src/pages/Payroll.tsx` (`#/nomina/<pestaña>`), `PayrollRunPage.tsx` (`#/nomina/rol/AAAA-MM`), `src/components/payroll/`. **Cada enero** agregar el básico del año en `SBU_BY_YEAR` (2027: $500 anunciado, falta el acuerdo ministerial) y revisar `Law.tsx`. Los candidatos nunca entran a la app de la empresa: solo usan sus links.
+5. Recordatorios y correos automáticos a candidatos (Edge Function + Resend).
+6. IA para leer CV (necesita clave de API) y pruebas con licencia.
 
 ## Pendiente de Daniel
 

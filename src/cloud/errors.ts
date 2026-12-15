@@ -15,6 +15,7 @@ const MESSAGES: Record<string, string> = {
   'exceeded the maximum allowed size': 'El archivo pesa más de 5 MB.',
   codigo_invalido: 'Ese código no existe. Pídelo de nuevo a quien te invitó.',
   solo_admin: 'Solo un administrador puede hacer esto.',
+  rol_cerrado: 'Este rol de pagos está cerrado. Reábrelo para cambiarlo.',
   sin_permiso: 'No tienes permiso para hacer esto.',
   sin_sesion: 'Tu sesión se cerró. Vuelve a entrar.',
   'Invalid login credentials': 'Correo o contraseña incorrectos.',
