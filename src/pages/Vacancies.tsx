@@ -25,7 +25,7 @@ export default function Vacancies() {
     try {
       const v = await createVacancy(orgId, {
         title: 'Nueva vacante', area: '', location: '', modality: 'Presencial', contract: 'Tiempo completo', salary: '', description: '',
-        functions: '', education: '', education_level: '', experience_years: 0, competencies: [], skills: [], extra: '', battery: [],
+        functions: '', education: '', education_level: '', experience_years: 0, competencies: [], skills: [], extra: '', battery: [], weights: {},
         eval_days: 7, status: 'borrador', closes_at: null,
       })
       go(`/vacante/${v.id}/editar`)

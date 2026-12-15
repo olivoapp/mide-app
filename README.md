@@ -27,9 +27,16 @@ App web para **publicar vacantes, recibir postulaciones, evaluar candidatos y em
 - **Resultados:** ranking, aprobados, tiempo, promedio por dimensión, las preguntas que más se fallan, desempeño por persona, encuestas y reporte individual imprimible (PDF). Exporta a **Excel**.
 - **Equipo:** varias personas de RR. HH. comparten la misma empresa con un código de invitación.
 
+### Ranking y comparación (fase 2)
+
+- **Ajuste al perfil** de 0 a 100 en cada postulación: experiencia, estudios, conocimientos y pruebas con respuesta correcta, con **pesos que eliges en cada vacante** ("Ajustar pesos"). Lo que la vacante no pide no cuenta. Las pruebas de personalidad u opinión **no suman**: solo se muestran.
+- Los postulantes salen **ordenados por ajuste**. "Parcial" quiere decir que le faltan pruebas.
+- **Comparación lado a lado** de 2 a 4 finalistas (ajuste, cada prueba, experiencia, estudios, conocimientos, aspiración, estado, calificación y notas), para imprimir o guardar en PDF.
+- **Correo de contacto** de la empresa (Equipo): sale en el aviso de privacidad y en el portal del candidato.
+
 ### Próximas fases
 
-Ranking de ajuste al perfil con pesos configurables, comparación de finalistas, roles (reclutador, psicólogo, jefe), reportes comparativos en PDF, recordatorios automáticos por correo, lectura de CV con IA (necesita una clave de API) y pruebas psicométricas con licencia (se compran a sus dueños; no se copian).
+Roles (reclutador, psicólogo, jefe), reportes comparativos en PDF, recordatorios automáticos por correo, lectura de CV con IA (necesita una clave de API) y pruebas psicométricas con licencia (se compran a sus dueños; no se copian).
 
 ## Cómo ponerla a funcionar
 

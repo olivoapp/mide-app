@@ -50,7 +50,7 @@ export async function myMemberships(userId: string): Promise<Membership[]> {
   const rows = ok(
     await sb()
       .from('mide_members')
-      .select('role, display_name, mide_orgs(id, name, invite_code, slug)')
+      .select('role, display_name, mide_orgs(id, name, invite_code, slug, contact_email)')
       .eq('user_id', userId)
       .order('joined_at'),
   ) as unknown as { role: Member['role']; display_name: string; mide_orgs: Org }[]
@@ -69,8 +69,8 @@ export async function newInviteCode(orgId: string): Promise<string> {
   return ok(await sb().rpc('mide_new_invite_code', { p_org: orgId })) as string
 }
 
-export async function renameOrg(orgId: string, name: string) {
-  ok(await sb().from('mide_orgs').update({ name: name.trim() }).eq('id', orgId))
+export async function updateOrg(orgId: string, name: string, contactEmail: string) {
+  ok(await sb().from('mide_orgs').update({ name: name.trim(), contact_email: contactEmail.trim() || null }).eq('id', orgId))
 }
 
 export async function listMembers(orgId: string): Promise<Member[]> {
@@ -306,8 +306,8 @@ export async function getJobs(slug: string): Promise<{ status: string; org?: str
   return ok(await sb().rpc('mide_jobs', { p_slug: slug })) as { status: string; org?: string; slug?: string; jobs?: PublicJob[] }
 }
 
-export async function getJob(id: string): Promise<{ status: string; org?: string; slug?: string; org_id?: string; job?: PublicJob }> {
-  return ok(await sb().rpc('mide_job', { p_id: id })) as { status: string; org?: string; slug?: string; org_id?: string; job?: PublicJob }
+export async function getJob(id: string): Promise<{ status: string; org?: string; slug?: string; org_id?: string; contact?: string | null; job?: PublicJob }> {
+  return ok(await sb().rpc('mide_job', { p_id: id })) as { status: string; org?: string; slug?: string; org_id?: string; contact?: string | null; job?: PublicJob }
 }
 
 export async function apply(vacancyId: string, profile: Profile, cvPath: string | null): Promise<{ portal: string; new: boolean; evaluations: number }> {

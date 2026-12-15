@@ -15,6 +15,7 @@ insert into mide_tests (org_id, kind, title, questions) values (:'org', 'conocim
   '[{"id":"x","type":"single","text":"SUMA","options":[{"id":"a","text":"=SUMA()","correct":true},{"id":"b","text":"=S()"}]}]') returning id as t2 \gset
 insert into mide_vacancies (org_id, title, battery, experience_years) values (:'org', 'Asistente contable', array[:'t1', :'t2']::uuid[], 2)
   returning id as vac \gset
+update mide_orgs set contact_email = 'rrhh@demo.ec' where id = :'org';
 reset role;
 select set_config('t.vac', :'vac', false), set_config('t.slug', :'slug', false), set_config('t.org', :'org', false);
 
@@ -37,6 +38,7 @@ declare r jsonb; p jsonb; tok text; v uuid := current_setting('t.vac')::uuid;
 begin
   assert (mide_jobs(current_setting('t.slug'))->'jobs'->0->>'evaluations')::int = 2, 'portal muestra la vacante';
   assert mide_job(v)::text not like '%battery%', 'no expone la batería';
+  assert mide_job(v)->>'contact' = 'rrhh@demo.ec', 'correo de contacto';
   begin perform mide_apply(v, '{"email":"a@b.ec","full_name":"Ana Pérez"}'); raise exception 'no debió dejar';
   exception when others then assert sqlerrm = 'falta_consentimiento', sqlerrm; end;
   begin perform mide_apply(v, '{"consent":true,"email":"malo","full_name":"Ana Pérez"}'); raise exception 'no debió dejar';

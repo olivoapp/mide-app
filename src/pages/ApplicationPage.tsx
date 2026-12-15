@@ -5,6 +5,7 @@ import { useApp } from '../app/context'
 import { useAsync } from '../app/useAsync'
 import { fmtDateTime, fmtYears } from '../lib/format'
 import { checkRequirements } from '../lib/match'
+import { computeFit, FIT_LABEL, fitLabel, isGraded } from '../lib/fit'
 import { normalizeProfile } from '../lib/profile'
 import { APP_STATUS, APP_STATUS_ORDER, eventText, type AppStatus } from '../lib/recruit'
 import { toast } from '../lib/toast'
@@ -32,6 +33,15 @@ export default function ApplicationPage({ id }: { id: string }) {
   const { a, vacancy, invitations, events, tests, responses } = data
   const p = normalizeProfile(a.profile)
   const check = checkRequirements(vacancy, p)
+  const fit = computeFit(
+    vacancy,
+    p,
+    invitations.map((i) => {
+      const t = tests.find((x) => x.id === i.test_id)
+      return { testId: i.test_id, graded: t ? isGraded(t) : false, score: responses.find((r) => r.invitation_id === i.id)?.score?.overall ?? null }
+    }),
+  )
+  const fl = fitLabel(fit.score)
   const portalUrl = `${location.origin}${location.pathname}#/portal/${a.portal_token}`
 
   async function run(key: string, fn: () => Promise<unknown>, msg: string) {
@@ -78,6 +88,22 @@ export default function ApplicationPage({ id }: { id: string }) {
       <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
         <div className="space-y-4">
           <Card className="print-plain">
+            <div className="mb-4 flex flex-wrap items-center gap-3 border-b border-black/5 pb-4">
+              <div className="min-w-[12rem] flex-1">
+                <h2 className="font-bold">Ajuste al perfil</h2>
+                <div className="text-xs text-black/50">
+                  {fit.parts
+                    .filter((x) => !x.na && x.weight > 0)
+                    .map((x) => `${FIT_LABEL[x.key]} ${x.value ?? '—'}`)
+                    .join(' · ') || 'La vacante no tiene requisitos que medir.'}
+                  {fit.partial && ' · parcial: le faltan pruebas'}
+                </div>
+              </div>
+              <div className="w-40">
+                <ScoreBar value={fit.score} />
+              </div>
+              <Badge tone={fl.tone}>{fl.text}</Badge>
+            </div>
             <h2 className="mb-3 font-bold">Requisitos de la vacante</h2>
             <dl className="space-y-2 text-sm">
               <div className="flex justify-between gap-3">
@@ -110,7 +136,7 @@ export default function ApplicationPage({ id }: { id: string }) {
                 const r = responses.find((x) => x.invitation_id === i.id)
                 return (
                   <li key={i.id} className="flex flex-wrap items-center gap-3 py-3">
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-[12rem] flex-1">
                       <div className="font-semibold">{t?.title ?? 'Prueba'}</div>
                       <div className="text-xs text-black/50">{r ? `Terminó ${fmtDateTime(r.created_at)}` : i.status === 'en_curso' ? 'Empezó, no ha terminado' : 'No ha empezado'}</div>
                     </div>
@@ -133,8 +159,9 @@ export default function ApplicationPage({ id }: { id: string }) {
           <ProfileView profile={p} compact />
         </div>
 
-        <div className="no-print space-y-4">
-          <Card className="space-y-3">
+        {/* En celular, "Estado" va arriba y lo demás después de la hoja de vida. */}
+        <div className="no-print space-y-4 max-lg:contents">
+          <Card className="space-y-3 max-lg:order-first">
             <Select
               label="Estado"
               value={a.status}

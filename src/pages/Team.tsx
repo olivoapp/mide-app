@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { changePassword, listMembers, newInviteCode, removeMember, renameOrg, setDisplayName, setMemberRole, signOut } from '../cloud/api'
+import { changePassword, listMembers, newInviteCode, removeMember, updateOrg, setDisplayName, setMemberRole, signOut } from '../cloud/api'
 import { friendlyError } from '../cloud/errors'
 import { useApp } from '../app/context'
 import { useAsync } from '../app/useAsync'
@@ -14,6 +14,8 @@ export default function Team() {
   const isAdmin = membership.role === 'admin'
   const { data: members, error, loading, reload } = useAsync(() => listMembers(org.id), [org.id])
   const [orgName, setOrgName] = useState(org.name)
+  const [contact, setContact] = useState(org.contact_email ?? '')
+  const contactOk = !contact.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.trim())
   const [myName, setMyName] = useState(membership.display_name)
   const [pw, setPw] = useState('')
   const [busy, setBusy] = useState('')
@@ -61,14 +63,23 @@ export default function Team() {
             </Button>
           )}
           {isAdmin && (
-            <div className="flex gap-2 border-t border-black/5 pt-4">
-              <Input label="Nombre de la empresa" value={orgName} onChange={(e) => setOrgName(e.target.value)} />
+            <div className="grid gap-3 border-t border-black/5 pt-4">
+              <Input label="Nombre de la empresa" hint="lo ven los candidatos" value={orgName} onChange={(e) => setOrgName(e.target.value)} />
+              <Input
+                label="Correo de contacto"
+                hint="sale en el aviso de privacidad y en el portal del candidato"
+                type="email"
+                placeholder="seleccion@tuempresa.com"
+                value={contact}
+                onChange={(e) => setContact(e.target.value)}
+              />
+              {!contactOk && <p className="-mt-2 text-xs text-red-700">Revisa el correo.</p>}
               <Button
-                className="self-end"
+                className="justify-self-start"
                 variant="secondary"
-                disabled={!orgName.trim() || orgName === org.name}
+                disabled={!orgName.trim() || !contactOk || (orgName === org.name && contact.trim() === (org.contact_email ?? ''))}
                 busy={busy === 'org'}
-                onClick={() => run('org', async () => (await renameOrg(org.id, orgName), await reloadMemberships()), 'Nombre cambiado.')}
+                onClick={() => run('org', async () => (await updateOrg(org.id, orgName, contact), await reloadMemberships()), 'Datos de la empresa guardados.')}
               >
                 Guardar
               </Button>
@@ -86,7 +97,7 @@ export default function Team() {
             <ul className="divide-y divide-black/5">
               {members!.map((m) => (
                 <li key={m.user_id} className="flex flex-wrap items-center gap-2 py-3">
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-[12rem] flex-1">
                     <div className="truncate font-semibold">
                       {m.display_name || 'Sin nombre'} {m.user_id === me && <span className="font-normal text-black/40">(tú)</span>}
                     </div>

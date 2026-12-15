@@ -119,6 +119,15 @@ export default function Portal({ token }: { token: string }) {
           borrar todos tus datos
         </button>{' '}
         de esta empresa.
+        {data.contact && (
+          <>
+            {' '}¿Dudas? Escribe a{' '}
+            <a className="font-semibold text-brand underline" href={`mailto:${data.contact}`}>
+              {data.contact}
+            </a>
+            .
+          </>
+        )}
       </div>
     </PublicShell>
   )

@@ -63,7 +63,7 @@ export default function Candidates() {
           return (
             <a key={c.id} href={href(`/candidato/${c.id}`)} className="block">
               <Card className="flex flex-wrap items-center gap-3 py-4 transition hover:ring-brand/40">
-                <div className="min-w-0 flex-1">
+                <div className="min-w-[14rem] flex-1">
                   <div className="font-semibold">{c.full_name}</div>
                   <div className="truncate text-xs text-black/50">
                     {[p.city, years > 0 ? `${fmtYears(years)} de experiencia` : 'sin experiencia', highestEducation(p), `actualizado ${fmtDate(c.updated_at)}`].filter(Boolean).join(' · ')}

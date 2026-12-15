@@ -183,7 +183,7 @@ function ApplyWizard({ data }: { data: JobData }) {
             {file && <p className="text-sm">📎 Hoja de vida adjunta: {file.name}</p>}
             <Card className="space-y-2 text-sm">
               <h2 className="font-bold">Aviso de privacidad</h2>
-              {consentText(data.org ?? 'La empresa').map((t) => (
+              {consentText(data.org ?? 'La empresa', data.contact).map((t) => (
                 <p key={t} className="text-black/70">{t}</p>
               ))}
               <Check checked={consent} onChange={setConsent}>

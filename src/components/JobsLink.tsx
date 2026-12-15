@@ -9,7 +9,7 @@ export default function JobsLink() {
   const url = jobsUrl(membership.org.slug)
   return (
     <Card className="flex flex-wrap items-center gap-3 bg-brand-soft ring-brand/20">
-      <div className="min-w-0 flex-1">
+      <div className="min-w-[14rem] flex-1">
         <div className="text-sm font-bold text-brand">Tu portal de empleos</div>
         <div className="truncate text-sm text-black/60">{url}</div>
       </div>

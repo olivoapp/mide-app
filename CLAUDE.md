@@ -15,7 +15,7 @@ Lee esto antes de tocar el código. Antes se llamaba "Mide"; el nombre interno `
 ## Fases
 
 1. Vacantes y postulación: **hecha**.
-2. Ranking de ajuste al perfil con pesos, comparación de finalistas.
+2. Ranking de ajuste al perfil con pesos y comparación de finalistas: **hecha** (`src/lib/fit.ts`, `src/lib/rank.ts`, `Ranking.tsx`, `Compare.tsx`). El ajuste usa experiencia, estudios, conocimientos y pruebas con respuesta correcta; las de personalidad u opinión no suman (solo se muestran). Pesos por vacante en `mide_vacancies.weights`.
 3. Roles (reclutador, psicólogo, jefe) y reportes comparativos PDF.
 4. Recordatorios y correos automáticos a candidatos (Edge Function + Resend).
 5. IA para leer CV (necesita clave de API) y pruebas con licencia.

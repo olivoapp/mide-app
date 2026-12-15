@@ -140,6 +140,7 @@ export interface Org {
   name: string
   invite_code: string
   slug: string
+  contact_email?: string | null
 }
 
 export interface Member {
@@ -201,6 +202,8 @@ export interface Vacancy {
   skills: string[]
   extra: string
   battery: string[]
+  /** Pesos del ranking de ajuste (ver lib/fit.ts). */
+  weights: Partial<Record<'experiencia' | 'estudios' | 'conocimientos' | 'pruebas', number>>
   eval_days: number
   status: VacancyStatus
   closes_at: string | null
@@ -256,6 +259,7 @@ export interface PortalData {
   org?: string
   slug?: string
   org_id?: string
+  contact?: string | null
   vacancy?: { id: string; title: string }
   stage?: string
   applied_at?: string

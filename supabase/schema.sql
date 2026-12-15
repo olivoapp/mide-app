@@ -128,6 +128,9 @@ revoke update on public.mide_members from anon, authenticated;
 grant update (display_name, role) on public.mide_members to authenticated;
 revoke update on public.mide_orgs from anon, authenticated;
 grant update (name) on public.mide_orgs to authenticated;
+-- Correo de contacto para el aviso de privacidad (LOPDP).
+alter table public.mide_orgs add column if not exists contact_email text check (contact_email is null or length(contact_email) <= 200);
+grant update (name, contact_email) on public.mide_orgs to authenticated;
 drop policy if exists mide_members_delete on public.mide_members;
 create policy mide_members_delete on public.mide_members for delete to authenticated
   using (mide_is_admin(org_id) or user_id = auth.uid());
@@ -460,6 +463,8 @@ create table if not exists public.mide_vacancies (
   updated_at timestamptz not null default now()
 );
 create index if not exists mide_vac_org_idx on public.mide_vacancies (org_id);
+-- Pesos del ranking de ajuste al perfil (experiencia, estudios, conocimientos, pruebas).
+alter table public.mide_vacancies add column if not exists weights jsonb not null default '{}'::jsonb;
 
 -- Expediente del candidato (uno por empresa y correo). profile: ver src/lib/profile.ts
 create table if not exists public.mide_candidates (
@@ -609,7 +614,7 @@ begin
   if v.closes_at is not null and v.closes_at < now() then
     return jsonb_build_object('status', 'cerrada', 'org', o.name, 'slug', o.slug);
   end if;
-  return jsonb_build_object('status', 'ok', 'org', o.name, 'slug', o.slug, 'org_id', o.id, 'job', mide_vacancy_public(v));
+  return jsonb_build_object('status', 'ok', 'org', o.name, 'slug', o.slug, 'org_id', o.id, 'contact', o.contact_email, 'job', mide_vacancy_public(v));
 end $$;
 
 -- Postularme: guarda el expediente, crea la postulación y asigna la batería de pruebas.
@@ -675,7 +680,7 @@ begin
   select * into v from mide_vacancies where id = a.vacancy_id;
   select * into o from mide_orgs where id = a.org_id;
   return jsonb_build_object(
-    'status', 'ok', 'org', o.name, 'slug', o.slug, 'org_id', o.id,
+    'status', 'ok', 'org', o.name, 'slug', o.slug, 'org_id', o.id, 'contact', o.contact_email,
     'vacancy', jsonb_build_object('id', v.id, 'title', v.title),
     -- El candidato ve un estado general (no los internos del equipo).
     'stage', case a.status
