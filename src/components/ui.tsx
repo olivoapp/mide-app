@@ -234,10 +234,12 @@ export function Toaster() {
 export function Logo({ className = 'size-8' }: { className?: string }) {
   return (
     <svg viewBox="0 0 64 64" className={className} aria-hidden>
-      <rect width="64" height="64" rx="16" fill="#56652a" />
-      <path d="M14 18h22M25 18v28" stroke="#f6f5f1" strokeWidth={6} strokeLinecap="round" />
-      <path d="M34 46l8-28 8 28M37.5 37h9" stroke="#f6f5f1" strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      <circle cx="51" cy="13" r="5" fill="#7a1f2e" />
+      <rect width="64" height="64" rx="16" fill="#151513" />
+      <path d="M20 19h24l9 10-21 23L11 29z" fill="#56652a" />
+      <path d="M20 19l6 10h12l6-10z" fill="#b9c48a" />
+      <path d="M26 29h12l-6 23z" fill="#b9c48a" opacity={0.85} />
+      <path d="M38 29h15L32 52z" fill="#7a1f2e" />
+      <path d="M11 29h42M20 19l6 10 6-10 6 10 6-10M26 29l6 23 6-23" stroke="#151513" strokeWidth={1.2} fill="none" strokeLinejoin="round" />
     </svg>
   )
 }
