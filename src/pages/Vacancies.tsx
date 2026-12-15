@@ -9,6 +9,7 @@ import { toast } from '../lib/toast'
 import { go, href } from '../router'
 import { Badge, Button, Card, Empty, ErrorBox, PageHeader, Spinner, Tabs } from '../components/ui'
 import JobsLink from '../components/JobsLink'
+import { canEdit } from '../lib/roles'
 
 export default function Vacancies() {
   const { membership } = useApp()
@@ -43,7 +44,7 @@ export default function Vacancies() {
 
   return (
     <>
-      <PageHeader title="Vacantes" actions={<Button busy={busy} onClick={create}>+ Nueva vacante</Button>} />
+      <PageHeader title="Vacantes" actions={canEdit(membership.role) && <Button busy={busy} onClick={create}>+ Nueva vacante</Button>} />
       <JobsLink />
       <div className="mt-6">
         <Tabs

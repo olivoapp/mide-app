@@ -50,7 +50,7 @@ end $$;
 select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
 set role authenticated;
 select mide_create_org('Empresa Demo', 'Ana') as org \gset
-select invite_code as code from mide_orgs where id = :'org' \gset
+select mide_invite_code(:'org') as code \gset
 reset role;
 
 select pg_temp.as_user('22222222-2222-2222-2222-222222222222');

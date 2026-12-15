@@ -8,6 +8,7 @@ import { toast } from '../lib/toast'
 import { go, href } from '../router'
 import { Badge, Button, Card, ErrorBox, PageHeader, Spinner } from '../components/ui'
 import ProfileView from '../components/ProfileView'
+import { canEdit } from '../lib/roles'
 
 export default function CandidatePage({ id }: { id: string }) {
   const { membership } = useApp()
@@ -70,7 +71,7 @@ export default function CandidatePage({ id }: { id: string }) {
         <p className="text-black/60">
           Autorizó el tratamiento de sus datos el {fmtDateTime(c.consent_at)} (aviso versión {c.consent_version ?? '—'}). Si te pide borrar sus datos, hazlo aquí.
         </p>
-        <Button variant="danger" onClick={remove}>Borrar candidato y sus datos</Button>
+        {canEdit(membership.role) && <Button variant="danger" onClick={remove}>Borrar candidato y sus datos</Button>}
       </Card>
     </>
   )

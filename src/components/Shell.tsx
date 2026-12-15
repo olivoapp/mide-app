@@ -3,7 +3,8 @@ import { watchResponses } from '../cloud/api'
 import { useApp } from '../app/context'
 import { toast } from '../lib/toast'
 import { href, useRoute } from '../router'
-import { Logo } from './ui'
+import { Empty, Logo } from './ui'
+import { canEdit } from '../lib/roles'
 import Home from '../pages/Home'
 import Tests from '../pages/Tests'
 import TestPage from '../pages/TestPage'
@@ -55,8 +56,13 @@ export default function Shell() {
     [membership.org.id],
   )
 
+  const editor = canEdit(membership.role)
+  const nav = NAV.filter((n) => editor || n.id !== 'pruebas')
+
   let page: ReactNode
-  if (p0 === 'pruebas') page = <Tests />
+  if (!editor && (p0 === 'pruebas' || p0 === 'prueba' || p0 === 'vista'))
+    page = <Empty title="Esta sección no es para tu rol">Como jefe de área ves las vacantes y los candidatos. Las pruebas las maneja el equipo de selección.</Empty>
+  else if (p0 === 'pruebas') page = <Tests />
   else if (p0 === 'prueba' && p1) page = <TestPage id={p1} tab={p2} />
   else if (p0 === 'respuesta' && p1) page = <ResponseDetail id={p1} />
   else if (p0 === 'vista' && p1) page = <Preview id={p1} />
@@ -79,7 +85,7 @@ export default function Shell() {
           </span>
         </a>
         <nav className="space-y-1">
-          {NAV.map((n) => (
+          {nav.map((n) => (
             <a
               key={n.id}
               href={href(`/${n.id}`)}
@@ -96,7 +102,7 @@ export default function Shell() {
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-4 pb-28 lg:px-8 lg:pt-8 lg:pb-12">{page}</main>
 
       <nav className="no-print fixed inset-x-0 bottom-0 z-40 flex border-t border-black/5 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
-        {NAV.map((n) => (
+        {nav.map((n) => (
           <a
             key={n.id}
             href={href(`/${n.id}`)}

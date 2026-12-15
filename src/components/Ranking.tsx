@@ -27,7 +27,7 @@ function FitCell({ r }: { r: RankRow }) {
 }
 
 /** Ranking de postulantes de una vacante, ordenado por ajuste al perfil. */
-export default function Ranking({ vacancy, rows, onVacancy }: { vacancy: Vacancy; rows: RankRow[]; onVacancy: (v: Vacancy) => void }) {
+export default function Ranking({ vacancy, rows, onVacancy, canEdit }: { vacancy: Vacancy; rows: RankRow[]; onVacancy: (v: Vacancy) => void; canEdit: boolean }) {
   const [status, setStatus] = useState<'' | AppStatus>('')
   const [picked, setPicked] = useState<string[]>([])
   const [weightsOpen, setWeightsOpen] = useState(false)
@@ -57,9 +57,11 @@ export default function Ranking({ vacancy, rows, onVacancy }: { vacancy: Vacancy
               </option>
             ))}
           </Select>
-          <Button variant="secondary" className="py-2 text-sm" onClick={() => setWeightsOpen(true)}>
-            Ajustar pesos
-          </Button>
+          {canEdit && (
+            <Button variant="secondary" className="py-2 text-sm" onClick={() => setWeightsOpen(true)}>
+              Ajustar pesos
+            </Button>
+          )}
           <Button
             className="py-2 text-sm"
             disabled={picked.length < 2}

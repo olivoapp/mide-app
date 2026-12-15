@@ -28,6 +28,8 @@ export function friendlyError(e: unknown): string {
   for (const [k, v] of Object.entries(MESSAGES)) if (raw.includes(k)) return v
   if (/function .*mide_.* does not exist|relation .*mide_.* does not exist|Could not find the function|schema cache/i.test(raw))
     return 'Falta preparar la base de datos: ejecuta supabase/schema.sql en Supabase (SQL Editor).'
+  if (/row-level security|violates row-level|Cannot coerce the result to a single JSON object|PGRST116/i.test(raw))
+    return 'No tienes permiso para hacer esto con tu rol. Pídeselo a un administrador.'
   if (/Password should be at least/i.test(raw)) return 'La contraseña debe tener al menos 6 caracteres.'
   if (/rate limit/i.test(raw)) return 'Demasiados intentos. Espera un momento.'
   return raw || 'Algo salió mal. Intenta de nuevo.'

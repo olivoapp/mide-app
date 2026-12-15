@@ -50,7 +50,7 @@ export async function myMemberships(userId: string): Promise<Membership[]> {
   const rows = ok(
     await sb()
       .from('mide_members')
-      .select('role, display_name, mide_orgs(id, name, invite_code, slug, contact_email)')
+      .select('role, display_name, mide_orgs(id, name, slug, contact_email)')
       .eq('user_id', userId)
       .order('joined_at'),
   ) as unknown as { role: Member['role']; display_name: string; mide_orgs: Org }[]
@@ -63,6 +63,10 @@ export async function createOrg(name: string, displayName: string): Promise<stri
 
 export async function joinOrg(code: string, displayName: string): Promise<string> {
   return ok(await sb().rpc('mide_join_org', { p_code: code, p_display: displayName })) as string
+}
+
+export async function getInviteCode(orgId: string): Promise<string> {
+  return ok(await sb().rpc('mide_invite_code', { p_org: orgId })) as string
 }
 
 export async function newInviteCode(orgId: string): Promise<string> {

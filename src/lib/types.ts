@@ -138,7 +138,6 @@ export interface ResponseRow {
 export interface Org {
   id: string
   name: string
-  invite_code: string
   slug: string
   contact_email?: string | null
 }
@@ -146,7 +145,7 @@ export interface Org {
 export interface Member {
   org_id: string
   user_id: string
-  role: 'admin' | 'miembro'
+  role: import('./roles').Role
   display_name: string
   email: string | null
   joined_at: string

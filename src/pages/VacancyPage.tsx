@@ -8,6 +8,7 @@ import { plural } from '../lib/format'
 import { byFit } from '../lib/fit'
 import { buildRows } from '../lib/rank'
 import { VACANCY_STATUS } from '../lib/recruit'
+import { canEdit } from '../lib/roles'
 import type { Vacancy } from '../lib/types'
 import { toast } from '../lib/toast'
 import { go, href, useRoute } from '../router'
@@ -41,7 +42,8 @@ export default function VacancyPage({ id, tab }: { id: string; tab?: string }) {
   if (error && !data) return <ErrorBox>{error}</ErrorBox>
   const v = override ?? data?.vacancy
   if (!v) return <ErrorBox>Esta vacante no existe o no es de tu empresa.</ErrorBox>
-  const current = tab === 'editar' ? 'editar' : tab === 'comparar' ? 'comparar' : 'postulaciones'
+  const editor = canEdit(membership.role)
+  const current = tab === 'editar' && editor ? 'editar' : tab === 'comparar' ? 'comparar' : 'postulaciones'
   const compared = ids.map((i) => rows.find((r) => r.a.id === i)).filter((r) => r != null)
   const st = VACANCY_STATUS[v.status]
   const jobUrl = jobLink(v.id)
@@ -87,7 +89,7 @@ export default function VacancyPage({ id, tab }: { id: string; tab?: string }) {
         items={[
           { id: 'postulaciones', label: `Postulaciones (${rows.length})` },
           ...(current === 'comparar' ? [{ id: 'comparar' as const, label: `Comparación (${compared.length})` }] : []),
-          { id: 'editar', label: 'Vacante y pruebas' },
+          ...(editor ? [{ id: 'editar' as const, label: 'Vacante y pruebas' }] : []),
         ]}
       />
       <div className="mt-5">
@@ -116,7 +118,7 @@ export default function VacancyPage({ id, tab }: { id: string; tab?: string }) {
             {v.status === 'publicada' ? 'Comparte el link de la vacante o de tu portal de empleos.' : 'Esta vacante es un borrador: complétala y publícala para recibir postulaciones.'}
           </Empty>
         ) : (
-          <Ranking vacancy={v} rows={rows} onVacancy={setOverride} />
+          <Ranking vacancy={v} rows={rows} onVacancy={setOverride} canEdit={editor} />
         )}
       </div>
     </>

@@ -12,6 +12,7 @@ import Results from '../components/Results'
 import Invitations from '../components/Invitations'
 import Editor from '../components/Editor'
 import SendModal from '../components/SendModal'
+import { canSeeResults, hiddenResultsText } from '../lib/roles'
 
 type Tab = 'resultados' | 'envios' | 'preguntas' | 'ajustes'
 const TABS: Tab[] = ['resultados', 'envios', 'preguntas', 'ajustes']
@@ -88,6 +89,11 @@ export default function TestPage({ id, tab }: { id: string; tab?: string }) {
           </>
         }
       />
+      {!canSeeResults(membership.role, test) && (
+        <div className="mb-4 rounded-2xl bg-brand-soft p-4 text-sm text-brand">
+          {hiddenResultsText(membership.role)} Puedes enviarla y ver quién la terminó, pero no sus resultados.
+        </div>
+      )}
       <Tabs
         value={current}
         onChange={(t) => go(`/prueba/${test.id}/${t}`)}

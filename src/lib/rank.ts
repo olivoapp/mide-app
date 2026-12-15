@@ -53,7 +53,7 @@ export function buildRows(
       check: checkRequirements(v, profile, now),
       fit,
       tests: rt,
-      done: rt.filter((t) => t.response).length,
+      done: rt.filter((t) => t.response || t.invitation.status === 'completada').length,
       total: rt.length,
       created_at: a.created_at,
     }

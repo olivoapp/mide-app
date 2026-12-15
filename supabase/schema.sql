@@ -22,13 +22,18 @@ create table if not exists public.mide_orgs (
 create table if not exists public.mide_members (
   org_id uuid not null references public.mide_orgs on delete cascade,
   user_id uuid not null references auth.users on delete cascade,
-  role text not null default 'miembro' check (role in ('admin', 'miembro')),
+  role text not null default 'reclutador' check (role in ('admin', 'psicologo', 'reclutador', 'jefe')),
   display_name text not null default '',
   email text,
   joined_at timestamptz not null default now(),
   primary key (org_id, user_id)
 );
 create index if not exists mide_members_user_idx on public.mide_members (user_id);
+-- Roles (fase 3). Los antiguos "miembro" pasan a "reclutador" (podían hacer lo mismo).
+alter table public.mide_members drop constraint if exists mide_members_role_check;
+update public.mide_members set role = 'reclutador' where role not in ('admin', 'psicologo', 'reclutador', 'jefe');
+alter table public.mide_members add constraint mide_members_role_check check (role in ('admin', 'psicologo', 'reclutador', 'jefe'));
+alter table public.mide_members alter column role set default 'reclutador';
 
 -- Pruebas: preguntas y ajustes en JSON.
 create table if not exists public.mide_tests (
@@ -104,6 +109,44 @@ language sql stable security definer set search_path = public, extensions as $$
   select exists (select 1 from mide_members where org_id = o and user_id = auth.uid() and role = 'admin')
 $$;
 
+-- Rol de quien usa la app en esa empresa (null si no es parte).
+create or replace function public.mide_role(o uuid) returns text
+language sql stable security definer set search_path = public, extensions as $$
+  select role from mide_members where org_id = o and user_id = auth.uid()
+$$;
+
+-- Puede crear y cambiar (vacantes, pruebas, envíos, estados). El jefe solo mira, califica y anota.
+create or replace function public.mide_can_edit(o uuid) returns boolean
+language sql stable security definer set search_path = public, extensions as $$
+  select coalesce(mide_role(o) in ('admin', 'psicologo', 'reclutador'), false)
+$$;
+
+-- ¿La prueba tiene respuestas correctas (conocimientos, razonamiento)?
+create or replace function public.mide_test_graded(q jsonb) returns boolean
+language sql immutable set search_path = public, extensions as $$
+  select exists (
+    select 1 from jsonb_array_elements(case when jsonb_typeof(q) = 'array' then q else '[]'::jsonb end) e
+    where e ->> 'type' in ('single', 'multi')
+      and jsonb_typeof(e -> 'options') = 'array'
+      and exists (select 1 from jsonb_array_elements(e -> 'options') o where o ->> 'correct' = 'true'))
+$$;
+
+-- Quién ve los resultados de una prueba:
+--   admin y psicólogo: todo.
+--   reclutador: todo menos personalidad (pruebas de selección sin respuestas correctas).
+--   jefe: solo pruebas con respuestas correctas.
+create or replace function public.mide_can_see_results(p_test uuid) returns boolean
+language sql stable security definer set search_path = public, extensions as $$
+  select coalesce((
+    select case mide_role(t.org_id)
+      when 'admin' then true
+      when 'psicologo' then true
+      when 'reclutador' then not (t.kind = 'seleccion' and not mide_test_graded(t.questions))
+      when 'jefe' then mide_test_graded(t.questions)
+      else false end
+    from mide_tests t where t.id = p_test), false)
+$$;
+
 -- ---------- Reglas de acceso (RLS) ----------
 
 alter table public.mide_orgs enable row level security;
@@ -122,7 +165,7 @@ create policy mide_members_select on public.mide_members for select to authentic
 drop policy if exists mide_members_update on public.mide_members;
 create policy mide_members_update on public.mide_members for update to authenticated
   using (mide_is_admin(org_id) or user_id = auth.uid())
-  with check (mide_is_admin(org_id) or (user_id = auth.uid() and role = 'miembro' and mide_is_member(org_id)));
+  with check (mide_is_admin(org_id) or (user_id = auth.uid() and role = mide_role(org_id)));
 -- Solo se cambia el nombre visible y el rol (nunca de empresa ni de usuario).
 revoke update on public.mide_members from anon, authenticated;
 grant update (display_name, role) on public.mide_members to authenticated;
@@ -136,26 +179,30 @@ create policy mide_members_delete on public.mide_members for delete to authentic
   using (mide_is_admin(org_id) or user_id = auth.uid());
 
 drop policy if exists mide_tests_all on public.mide_tests;
-create policy mide_tests_all on public.mide_tests for all to authenticated
-  using (mide_is_member(org_id)) with check (mide_is_member(org_id));
+drop policy if exists mide_tests_select on public.mide_tests;
+create policy mide_tests_select on public.mide_tests for select to authenticated using (mide_is_member(org_id));
+drop policy if exists mide_tests_edit on public.mide_tests;
+create policy mide_tests_edit on public.mide_tests for all to authenticated
+  using (mide_can_edit(org_id)) with check (mide_can_edit(org_id));
 
 drop policy if exists mide_inv_select on public.mide_invitations;
 create policy mide_inv_select on public.mide_invitations for select to authenticated using (mide_is_member(org_id));
 drop policy if exists mide_inv_insert on public.mide_invitations;
 create policy mide_inv_insert on public.mide_invitations for insert to authenticated
-  with check (mide_is_member(org_id) and exists (
+  with check (mide_can_edit(org_id) and exists (
     select 1 from mide_tests t where t.id = test_id and t.org_id = mide_invitations.org_id));
 drop policy if exists mide_inv_update on public.mide_invitations;
 create policy mide_inv_update on public.mide_invitations for update to authenticated
-  using (mide_is_member(org_id)) with check (mide_is_member(org_id));
+  using (mide_can_edit(org_id)) with check (mide_can_edit(org_id));
 drop policy if exists mide_inv_delete on public.mide_invitations;
-create policy mide_inv_delete on public.mide_invitations for delete to authenticated using (mide_is_member(org_id));
+create policy mide_inv_delete on public.mide_invitations for delete to authenticated using (mide_can_edit(org_id));
 
 -- Las respuestas solo entran por mide_submit (abajo); el equipo las lee y puede borrarlas.
 drop policy if exists mide_resp_select on public.mide_responses;
-create policy mide_resp_select on public.mide_responses for select to authenticated using (mide_is_member(org_id));
+create policy mide_resp_select on public.mide_responses for select to authenticated
+  using (mide_is_member(org_id) and mide_can_see_results(test_id));
 drop policy if exists mide_resp_delete on public.mide_responses;
-create policy mide_resp_delete on public.mide_responses for delete to authenticated using (mide_is_member(org_id));
+create policy mide_resp_delete on public.mide_responses for delete to authenticated using (mide_can_edit(org_id));
 
 -- ---------- Equipo ----------
 
@@ -178,7 +225,7 @@ begin
   select id into o from mide_orgs where invite_code = upper(trim(p_code));
   if o is null then raise exception 'codigo_invalido'; end if;
   insert into mide_members (org_id, user_id, role, display_name, email)
-    values (o, auth.uid(), 'miembro', trim(coalesce(p_display, '')), auth.jwt() ->> 'email')
+    values (o, auth.uid(), 'reclutador', trim(coalesce(p_display, '')), auth.jwt() ->> 'email')
     on conflict (org_id, user_id) do nothing;
   return o;
 end $$;
@@ -386,7 +433,7 @@ returns integer language plpgsql security definer set search_path = public, exte
 declare t mide_tests; n integer;
 begin
   select * into t from mide_tests where id = p_test;
-  if not found or not mide_is_member(t.org_id) then raise exception 'sin_permiso'; end if;
+  if not found or not mide_can_edit(t.org_id) then raise exception 'sin_permiso'; end if;
   update mide_responses set score = mide_score(t.questions, answers, t.settings) where test_id = p_test;
   get diagnostics n = row_count;
   return n;
@@ -436,6 +483,19 @@ do $$ begin
     alter table public.mide_orgs add constraint mide_orgs_slug_key unique (slug);
   end if;
 end $$;
+
+-- El código de invitación solo lo lee un administrador (con mide_invite_code).
+revoke select on public.mide_orgs from anon, authenticated;
+grant select (id, name, slug, contact_email, created_at) on public.mide_orgs to authenticated;
+
+create or replace function public.mide_invite_code(p_org uuid)
+returns text language plpgsql stable security definer set search_path = public, extensions as $$
+begin
+  if not mide_is_admin(p_org) then raise exception 'solo_admin'; end if;
+  return (select invite_code from mide_orgs where id = p_org);
+end $$;
+revoke all on function public.mide_invite_code(uuid) from public, anon;
+grant execute on function public.mide_invite_code(uuid) to authenticated;
 
 create table if not exists public.mide_vacancies (
   id uuid primary key default gen_random_uuid(),
@@ -526,18 +586,36 @@ alter table public.mide_applications enable row level security;
 alter table public.mide_app_events enable row level security;
 
 drop policy if exists mide_vac_all on public.mide_vacancies;
-create policy mide_vac_all on public.mide_vacancies for all to authenticated
-  using (mide_is_member(org_id)) with check (mide_is_member(org_id));
+drop policy if exists mide_vac_select on public.mide_vacancies;
+create policy mide_vac_select on public.mide_vacancies for select to authenticated using (mide_is_member(org_id));
+drop policy if exists mide_vac_edit on public.mide_vacancies;
+create policy mide_vac_edit on public.mide_vacancies for all to authenticated
+  using (mide_can_edit(org_id)) with check (mide_can_edit(org_id));
 drop policy if exists mide_cand_all on public.mide_candidates;
-create policy mide_cand_all on public.mide_candidates for all to authenticated
-  using (mide_is_member(org_id)) with check (mide_is_member(org_id));
+drop policy if exists mide_cand_select on public.mide_candidates;
+create policy mide_cand_select on public.mide_candidates for select to authenticated using (mide_is_member(org_id));
+drop policy if exists mide_cand_edit on public.mide_candidates;
+create policy mide_cand_edit on public.mide_candidates for all to authenticated
+  using (mide_can_edit(org_id)) with check (mide_can_edit(org_id));
 drop policy if exists mide_app_select on public.mide_applications;
 create policy mide_app_select on public.mide_applications for select to authenticated using (mide_is_member(org_id));
 drop policy if exists mide_app_update on public.mide_applications;
 create policy mide_app_update on public.mide_applications for update to authenticated
   using (mide_is_member(org_id)) with check (mide_is_member(org_id));
 drop policy if exists mide_app_delete on public.mide_applications;
-create policy mide_app_delete on public.mide_applications for delete to authenticated using (mide_is_member(org_id));
+create policy mide_app_delete on public.mide_applications for delete to authenticated using (mide_can_edit(org_id));
+
+-- El jefe puede calificar (estrellas) y anotar, pero no cambiar el estado.
+create or replace function public.mide_app_guard() returns trigger
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  if new.status is distinct from old.status and auth.uid() is not null and not mide_can_edit(new.org_id) then
+    raise exception 'sin_permiso';
+  end if;
+  return new;
+end $$;
+drop trigger if exists mide_app_guard on public.mide_applications;
+create trigger mide_app_guard before update on public.mide_applications for each row execute function public.mide_app_guard();
 -- El equipo solo cambia estado, notas y calificación (no el expediente enviado).
 revoke update on public.mide_applications from anon, authenticated;
 grant update (status, notes, rating, updated_at) on public.mide_applications to authenticated;

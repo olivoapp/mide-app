@@ -75,14 +75,65 @@ do $$ begin
   assert (select count(*) from mide_candidates) = 1, 'equipo ve al candidato';
   assert (select cv_path from mide_candidates) = current_setting('t.org') || '/cv1.pdf', 'cv de otra empresa ignorado';
   assert (select status from mide_applications) = 'evaluado', 'evaluado';
-  assert (select count(*) from mide_responses r join mide_invitations i on i.id = r.invitation_id where i.application_id is not null) = 2, 'respuestas unidas';
+  assert (select count(*) from mide_responses r join mide_invitations i on i.id = r.invitation_id where i.application_id is not null) = 1, 'reclutador: ve Excel, no la de personalidad';
   assert (select string_agg(kind, ',' order by id) from mide_app_events) like 'postulo,estado,prueba,prueba,estado,actualizo_cv', (select string_agg(kind, ',' order by id) from mide_app_events);
   update mide_applications set status = 'entrevista', notes = 'Buena' ;
   assert (select status from mide_applications) = 'entrevista', 'cambia estado';
   -- No puede reescribir el expediente enviado.
   begin update mide_applications set profile = '{}'; raise exception 'no debió dejar';
   exception when others then assert sqlerrm <> 'no debió dejar', sqlerrm; end;
+  -- No puede subirse el rol él mismo.
+  begin update mide_members set role = 'admin' where user_id = auth.uid(); raise exception 'no debió dejar';
+  exception when others then assert sqlerrm <> 'no debió dejar', sqlerrm; end;
+  assert (select role from mide_members where user_id = auth.uid()) = 'reclutador', 'sigue reclutador';
 end $$;
+reset role;
+
+-- Roles: el administrador cambia el rol del 2.
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+set role authenticated;
+update mide_members set role = 'psicologo' where user_id = '22222222-2222-2222-2222-222222222222';
+reset role;
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+set role authenticated;
+do $$ begin
+  assert (select count(*) from mide_responses r join mide_invitations i on i.id = r.invitation_id where i.application_id is not null) = 2, 'psicólogo ve las 2';
+  begin perform mide_new_invite_code(current_setting('t.org')::uuid); raise exception 'no debió dejar';
+  exception when others then assert sqlerrm = 'solo_admin', sqlerrm; end;
+  begin perform mide_invite_code(current_setting('t.org')::uuid); raise exception 'no debió dejar';
+  exception when others then assert sqlerrm = 'solo_admin', sqlerrm; end;
+  begin perform (select invite_code from mide_orgs limit 1); raise exception 'no debió dejar';
+  exception when others then assert sqlerrm like '%permission denied%', sqlerrm; end;
+  assert (select name from mide_orgs limit 1) is not null, 'el nombre sí lo lee';
+end $$;
+reset role;
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+set role authenticated;
+update mide_members set role = 'jefe' where user_id = '22222222-2222-2222-2222-222222222222';
+reset role;
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+set role authenticated;
+do $$ declare n int; begin
+  assert (select count(*) from mide_responses r join mide_invitations i on i.id = r.invitation_id where i.application_id is not null) = 1, 'jefe: solo la que tiene nota';
+  assert (select count(*) from mide_candidates) = 1 and (select count(*) from mide_vacancies) = 1, 'jefe ve';
+  -- Califica y anota, pero no cambia el estado.
+  update mide_applications set rating = 5;
+  assert (select rating from mide_applications) = 5, 'jefe califica';
+  insert into mide_app_events (org_id, application_id, kind, detail, actor)
+    select org_id, id, 'nota', 'Me gustó', auth.uid() from mide_applications;
+  begin update mide_applications set status = 'contratado'; raise exception 'no debió dejar';
+  exception when others then assert sqlerrm = 'sin_permiso', sqlerrm; end;
+  -- No edita vacantes, pruebas ni candidatos (RLS: no cambia nada).
+  update mide_vacancies set title = 'X'; get diagnostics n = row_count; assert n = 0, 'jefe no edita vacantes';
+  update mide_tests set title = 'X'; get diagnostics n = row_count; assert n = 0, 'jefe no edita pruebas';
+  delete from mide_candidates; get diagnostics n = row_count; assert n = 0, 'jefe no borra candidatos';
+  begin insert into mide_vacancies (org_id, title) values (current_setting('t.org')::uuid, 'Nueva'); raise exception 'no debió dejar';
+  exception when others then assert sqlerrm <> 'no debió dejar', sqlerrm; end;
+end $$;
+reset role;
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+set role authenticated;
+update mide_members set role = 'reclutador' where user_id = '22222222-2222-2222-2222-222222222222';
 reset role;
 
 select pg_temp.as_user('33333333-3333-3333-3333-333333333333');

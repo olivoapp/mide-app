@@ -13,6 +13,7 @@ import { mailtoUrl, whatsappUrl } from '../lib/share'
 import { go, href } from '../router'
 import { Badge, Button, Card, ErrorBox, LevelBadge, LinkButton, PageHeader, ScoreBar, Select, Spinner, TextArea } from '../components/ui'
 import ProfileView from '../components/ProfileView'
+import { canEdit } from '../lib/roles'
 
 /** Expediente de una postulación: CV, requisitos, pruebas, estado, notas e historial. */
 export default function ApplicationPage({ id }: { id: string }) {
@@ -42,6 +43,7 @@ export default function ApplicationPage({ id }: { id: string }) {
     }),
   )
   const fl = fitLabel(fit.score)
+  const editor = canEdit(membership.role)
   const portalUrl = `${location.origin}${location.pathname}#/portal/${a.portal_token}`
 
   async function run(key: string, fn: () => Promise<unknown>, msg: string) {
@@ -147,7 +149,11 @@ export default function ApplicationPage({ id }: { id: string }) {
                         <a className="text-sm font-semibold text-brand" href={href(`/respuesta/${r.id}`)}>Ver →</a>
                       </>
                     ) : (
-                      <Badge tone="amber">Pendiente</Badge>
+                      i.status === 'completada' ? (
+                        <Badge tone="gray">Terminó · resultado reservado</Badge>
+                      ) : (
+                        <Badge tone="amber">Pendiente</Badge>
+                      )
                     )}
                   </li>
                 )
@@ -164,11 +170,13 @@ export default function ApplicationPage({ id }: { id: string }) {
           <Card className="space-y-3 max-lg:order-first">
             <Select
               label="Estado"
+              disabled={!editor}
               value={a.status}
               onChange={(e) => run('status', () => updateApplication(a.id, { status: e.target.value as AppStatus }), 'Estado cambiado.')}
             >
               {APP_STATUS_ORDER.map((s) => <option key={s} value={s}>{APP_STATUS[s].label}</option>)}
             </Select>
+            {!editor && <p className="-mt-1 text-xs text-black/50">El estado lo cambia el equipo de selección. Tú puedes calificar y anotar.</p>}
             <div>
               <div className="mb-1 text-sm font-semibold">Tu calificación</div>
               <div className="flex gap-1">
@@ -214,7 +222,7 @@ export default function ApplicationPage({ id }: { id: string }) {
             <Button variant="secondary" onClick={() => navigator.clipboard?.writeText(portalUrl).then(() => toast('Link copiado.'))}>Copiar su link</Button>
           </Card>
 
-          <Button
+          {editor && <Button
             variant="danger"
             className="w-full"
             onClick={() =>
@@ -223,7 +231,7 @@ export default function ApplicationPage({ id }: { id: string }) {
             }
           >
             Borrar postulación
-          </Button>
+          </Button>}
         </div>
       </div>
     </>

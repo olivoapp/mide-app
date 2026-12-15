@@ -16,7 +16,7 @@ Lee esto antes de tocar el código. Antes se llamaba "Mide"; el nombre interno `
 
 1. Vacantes y postulación: **hecha**.
 2. Ranking de ajuste al perfil con pesos y comparación de finalistas: **hecha** (`src/lib/fit.ts`, `src/lib/rank.ts`, `Ranking.tsx`, `Compare.tsx`). El ajuste usa experiencia, estudios, conocimientos y pruebas con respuesta correcta; las de personalidad u opinión no suman (solo se muestran). Pesos por vacante en `mide_vacancies.weights`.
-3. Roles (reclutador, psicólogo, jefe) y reportes comparativos PDF.
+3. Roles: **hecha**. `admin`, `psicologo`, `reclutador` (por defecto al unirse; los antiguos `miembro` se convierten), `jefe`. Se cumplen en la base: `mide_role`, `mide_can_edit`, `mide_can_see_results` (personalidad = prueba de selección sin respuestas correctas: solo admin y psicólogo; el jefe solo ve pruebas con nota) y el trigger `mide_app_guard` (el jefe no cambia estados). El código de invitación solo lo lee el admin (`mide_invite_code`). En pantalla: `src/lib/roles.ts`.
 4. Recordatorios y correos automáticos a candidatos (Edge Function + Resend).
 5. IA para leer CV (necesita clave de API) y pruebas con licencia.
 

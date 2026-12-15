@@ -34,9 +34,18 @@ App web para **publicar vacantes, recibir postulaciones, evaluar candidatos y em
 - **Comparación lado a lado** de 2 a 4 finalistas (ajuste, cada prueba, experiencia, estudios, conocimientos, aspiración, estado, calificación y notas), para imprimir o guardar en PDF.
 - **Correo de contacto** de la empresa (Equipo): sale en el aviso de privacidad y en el portal del candidato.
 
+### Roles (fase 3)
+
+- **Administrador:** todo, incluido el equipo, los roles y el código de invitación.
+- **Psicólogo:** todo menos el equipo; ve los resultados de personalidad.
+- **Reclutador:** vacantes, candidatos, pruebas y resultados, menos personalidad.
+- **Jefe de área:** mira vacantes, candidatos y pruebas con nota; califica y anota, pero no edita ni cambia estados.
+
+Los permisos se cumplen en la base de datos, no solo en la pantalla.
+
 ### Próximas fases
 
-Roles (reclutador, psicólogo, jefe), reportes comparativos en PDF, recordatorios automáticos por correo, lectura de CV con IA (necesita una clave de API) y pruebas psicométricas con licencia (se compran a sus dueños; no se copian).
+Nómina (en construcción), recordatorios automáticos por correo, lectura de CV con IA (necesita una clave de API) y pruebas psicométricas con licencia (se compran a sus dueños; no se copian).
 
 ## Cómo ponerla a funcionar
 

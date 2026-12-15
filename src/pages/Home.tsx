@@ -8,6 +8,7 @@ import { KIND_LABEL } from '../lib/types'
 import { APP_STATUS } from '../lib/recruit'
 import { href } from '../router'
 import { Badge, Card, Empty, ErrorBox, LevelBadge, LinkButton, PageHeader, ScoreBar, Spinner, Stat } from '../components/ui'
+import { canEdit } from '../lib/roles'
 
 export default function Home() {
   const { membership } = useApp()
@@ -42,7 +43,7 @@ export default function Home() {
         subtitle={membership.org.name}
         actions={
           <>
-            <LinkButton variant="secondary" href={href('/pruebas?nueva=1')}>+ Nueva prueba</LinkButton>
+            {canEdit(membership.role) && <LinkButton variant="secondary" href={href('/pruebas?nueva=1')}>+ Nueva prueba</LinkButton>}
             <LinkButton href={href('/vacantes')}>Vacantes</LinkButton>
           </>
         }

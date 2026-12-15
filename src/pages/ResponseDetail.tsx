@@ -10,6 +10,7 @@ import { DEFAULT_SCALE, KIND_LABEL } from '../lib/types'
 import { toast } from '../lib/toast'
 import { go } from '../router'
 import { Badge, Button, Card, ErrorBox, LevelBadge, PageHeader, ScoreBar, Spinner } from '../components/ui'
+import { canEdit } from '../lib/roles'
 
 /** Reporte de una persona (se puede imprimir o guardar como PDF). */
 export default function ResponseDetail({ id }: { id: string }) {
@@ -53,9 +54,11 @@ export default function ResponseDetail({ id }: { id: string }) {
             <Button variant="secondary" onClick={() => print()}>
               PDF / Imprimir
             </Button>
-            <Button variant="danger" onClick={remove}>
-              Borrar
-            </Button>
+            {canEdit(membership.role) && (
+              <Button variant="danger" onClick={remove}>
+                Borrar
+              </Button>
+            )}
           </>
         }
       />

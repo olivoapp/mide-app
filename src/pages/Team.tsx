@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { changePassword, listMembers, newInviteCode, removeMember, updateOrg, setDisplayName, setMemberRole, signOut } from '../cloud/api'
+import { changePassword, getInviteCode, listMembers, newInviteCode, removeMember, updateOrg, setDisplayName, setMemberRole, signOut } from '../cloud/api'
 import { friendlyError } from '../cloud/errors'
 import { useApp } from '../app/context'
 import { useAsync } from '../app/useAsync'
 import { toast } from '../lib/toast'
+import { ROLE_ORDER, ROLES, roleLabel, type Role } from '../lib/roles'
 import { Badge, Button, Card, ErrorBox, Input, Modal, PageHeader, Select, Spinner } from '../components/ui'
 import Welcome from './Welcome'
 
@@ -13,6 +14,7 @@ export default function Team() {
   const me = session.user.id
   const isAdmin = membership.role === 'admin'
   const { data: members, error, loading, reload } = useAsync(() => listMembers(org.id), [org.id])
+  const { data: code, reload: reloadCode } = useAsync(async () => (isAdmin ? getInviteCode(org.id) : ''), [org.id, isAdmin])
   const [orgName, setOrgName] = useState(org.name)
   const [contact, setContact] = useState(org.contact_email ?? '')
   const contactOk = !contact.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.trim())
@@ -42,21 +44,25 @@ export default function Team() {
         <Card className="space-y-4">
           <h2 className="font-bold">Invita a tu equipo</h2>
           <p className="text-sm text-black/60">
-            Tus compañeros de RR. HH. o jefes crean su cuenta en TALENT ASSESS y entran con este código. Verán las mismas pruebas y resultados.
+            {isAdmin
+              ? 'Tus compañeros de RR. HH. o jefes crean su cuenta en TALENT ASSESS y entran con este código. Empiezan como Reclutador; luego les eliges el rol.'
+              : 'Para sumar a alguien, pídele el código de invitación a un administrador.'}
           </p>
-          <div className="flex items-center gap-3">
-            <code className="rounded-xl bg-brand-soft px-4 py-2 font-mono text-2xl font-bold tracking-widest text-brand">{org.invite_code}</code>
-            <Button variant="secondary" onClick={() => navigator.clipboard?.writeText(org.invite_code).then(() => toast('Código copiado.'))}>
-              Copiar
-            </Button>
-          </div>
+          {isAdmin && (
+            <div className="flex items-center gap-3">
+              <code className="rounded-xl bg-brand-soft px-4 py-2 font-mono text-2xl font-bold tracking-widest text-brand">{code ?? '…'}</code>
+              <Button variant="secondary" onClick={() => navigator.clipboard?.writeText(code ?? '').then(() => toast('Código copiado.'))}>
+                Copiar
+              </Button>
+            </div>
+          )}
           {isAdmin && (
             <Button
               variant="ghost"
               busy={busy === 'code'}
               onClick={() =>
                 confirm('¿Cambiar el código? El viejo deja de servir (quienes ya entraron siguen dentro).') &&
-                run('code', async () => (await newInviteCode(org.id), await reloadMemberships()), 'Código nuevo listo.')
+                run('code', async () => (await newInviteCode(org.id), reloadCode()), 'Código nuevo listo.')
               }
             >
               Cambiar código
@@ -109,10 +115,13 @@ export default function Team() {
                         className="w-auto py-1.5 text-sm"
                         value={m.role}
                         aria-label="Rol"
-                        onChange={(e) => run('role', async () => (await setMemberRole(org.id, m.user_id, e.target.value as 'admin' | 'miembro'), reload()), 'Rol cambiado.')}
+                        onChange={(e) => run('role', async () => (await setMemberRole(org.id, m.user_id, e.target.value as Role), reload()), 'Rol cambiado.')}
                       >
-                        <option value="admin">Administrador</option>
-                        <option value="miembro">Miembro</option>
+                        {ROLE_ORDER.map((r) => (
+                          <option key={r} value={r}>
+                            {ROLES[r].label}
+                          </option>
+                        ))}
                       </Select>
                       <Button
                         variant="danger"
@@ -123,13 +132,20 @@ export default function Team() {
                       </Button>
                     </>
                   ) : (
-                    <Badge tone={m.role === 'admin' ? 'blue' : 'gray'}>{m.role === 'admin' ? 'Administrador' : 'Miembro'}</Badge>
+                    <Badge tone={ROLES[m.role]?.tone ?? 'gray'}>{roleLabel(m.role)}</Badge>
                   )}
                 </li>
               ))}
             </ul>
           )}
-          <p className="mt-3 text-xs text-black/50">Los administradores pueden cambiar el código, el nombre de la empresa y quitar personas. Todos pueden crear pruebas y ver resultados.</p>
+          <ul className="mt-3 space-y-1 text-xs text-black/60">
+            {ROLE_ORDER.map((r) => (
+              <li key={r}>
+                <b>{ROLES[r].label}:</b> {ROLES[r].desc}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-black/40">Quien entra con el código empieza como Reclutador; el administrador le cambia el rol.</p>
         </Card>
 
         <Card className="space-y-4">

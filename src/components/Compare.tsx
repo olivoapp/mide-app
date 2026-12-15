@@ -70,7 +70,7 @@ export default function Compare({ vacancy, rows }: { vacancy: Vacancy; rows: Ran
                   {(r) => {
                     const t = r.tests.find((x) => x.invitation.test_id === id)
                     if (!t) return <span className="text-black/40">No la tenía</span>
-                    if (!t.response) return <Badge tone="amber">Pendiente</Badge>
+                    if (!t.response) return t.invitation.status === 'completada' ? <Badge>Terminó · reservado</Badge> : <Badge tone="amber">Pendiente</Badge>
                     const sc = t.response.score
                     const dims = Object.entries(sc?.dimensions ?? {})
                     return (
