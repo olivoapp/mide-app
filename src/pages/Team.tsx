@@ -1,41 +1,72 @@
-import { useState } from 'react'
-import { changePassword, getInviteCode, listMembers, newInviteCode, removeMember, updateOrg, setDisplayName, setMemberPayroll, setMemberRole, signOut } from '../cloud/api'
-import { friendlyError } from '../cloud/errors'
-import { useApp } from '../app/context'
-import { useAsync } from '../app/useAsync'
-import { toast } from '../lib/toast'
-import { ROLE_ORDER, ROLES, roleLabel, type Role } from '../lib/roles'
-import { Badge, Button, Card, ErrorBox, Input, Modal, PageHeader, Select, Spinner } from '../components/ui'
-import Welcome from './Welcome'
+import { useState } from "react";
+import {
+  changePassword,
+  getInviteCode,
+  listMembers,
+  newInviteCode,
+  removeMember,
+  updateOrg,
+  setDisplayName,
+  setMemberPayroll,
+  setMemberRole,
+  signOut,
+} from "../cloud/api";
+import { friendlyError } from "../cloud/errors";
+import { useApp } from "../app/context";
+import { useAsync } from "../app/useAsync";
+import { toast } from "../lib/toast";
+import { ROLE_ORDER, ROLES, roleLabel, type Role } from "../lib/roles";
+import {
+  Badge,
+  Button,
+  Card,
+  ErrorBox,
+  Input,
+  Modal,
+  PageHeader,
+  Select,
+  Spinner,
+} from "../components/ui";
+import Welcome from "./Welcome";
 
 export default function Team() {
-  const { session, membership, memberships, switchOrg, reloadMemberships } = useApp()
-  const org = membership.org
-  const me = session.user.id
-  const isAdmin = membership.role === 'admin'
-  const { data: members, error, loading, reload } = useAsync(() => listMembers(org.id), [org.id])
-  const { data: code, reload: reloadCode } = useAsync(async () => (isAdmin ? getInviteCode(org.id) : ''), [org.id, isAdmin])
-  const [orgName, setOrgName] = useState(org.name)
-  const [contact, setContact] = useState(org.contact_email ?? '')
-  const contactOk = !contact.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.trim())
-  const [myName, setMyName] = useState(membership.display_name)
-  const [pw, setPw] = useState('')
-  const [busy, setBusy] = useState('')
-  const [adding, setAdding] = useState(false)
+  const { session, membership, memberships, switchOrg, reloadMemberships } =
+    useApp();
+  const org = membership.org;
+  const me = session.user.id;
+  const isAdmin = membership.role === "admin";
+  const {
+    data: members,
+    error,
+    loading,
+    reload,
+  } = useAsync(() => listMembers(org.id), [org.id]);
+  const { data: code, reload: reloadCode } = useAsync(
+    async () => (isAdmin ? getInviteCode(org.id) : ""),
+    [org.id, isAdmin],
+  );
+  const [orgName, setOrgName] = useState(org.name);
+  const [contact, setContact] = useState(org.contact_email ?? "");
+  const contactOk =
+    !contact.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.trim());
+  const [myName, setMyName] = useState(membership.display_name);
+  const [pw, setPw] = useState("");
+  const [busy, setBusy] = useState("");
+  const [adding, setAdding] = useState(false);
 
   async function run(key: string, fn: () => Promise<unknown>, msg: string) {
-    setBusy(key)
+    setBusy(key);
     try {
-      await fn()
-      toast(msg)
+      await fn();
+      toast(msg);
     } catch (e) {
-      toast(friendlyError(e), 'error')
+      toast(friendlyError(e), "error");
     } finally {
-      setBusy('')
+      setBusy("");
     }
   }
 
-  const admins = members?.filter((m) => m.role === 'admin').length ?? 0
+  const admins = members?.filter((m) => m.role === "admin").length ?? 0;
 
   return (
     <>
@@ -45,13 +76,22 @@ export default function Team() {
           <h2 className="font-bold">Invita a tu equipo</h2>
           <p className="text-sm text-black/60">
             {isAdmin
-              ? 'Tus compañeros de RR. HH. o jefes crean su cuenta en TALENT ASSESS y entran con este código. Empiezan como Reclutador; luego les eliges el rol.'
-              : 'Para sumar a alguien, pídele el código de invitación a un administrador.'}
+              ? "Tus compañeros de RR. HH. o jefes crean su cuenta en TALENT ASSESS y entran con este código. Empiezan como Reclutador; luego les eliges el rol."
+              : "Para sumar a alguien, pídele el código de invitación a un administrador."}
           </p>
           {isAdmin && (
             <div className="flex items-center gap-3">
-              <code className="rounded-xl bg-brand-soft px-4 py-2 font-mono text-2xl font-bold tracking-widest text-brand">{code ?? '…'}</code>
-              <Button variant="secondary" onClick={() => navigator.clipboard?.writeText(code ?? '').then(() => toast('Código copiado.'))}>
+              <code className="rounded-xl bg-brand-soft px-4 py-2 font-mono text-2xl font-bold tracking-widest text-brand">
+                {code ?? "…"}
+              </code>
+              <Button
+                variant="secondary"
+                onClick={() =>
+                  navigator.clipboard
+                    ?.writeText(code ?? "")
+                    .then(() => toast("Código copiado."))
+                }
+              >
                 Copiar
               </Button>
             </div>
@@ -59,10 +99,16 @@ export default function Team() {
           {isAdmin && (
             <Button
               variant="ghost"
-              busy={busy === 'code'}
+              busy={busy === "code"}
               onClick={() =>
-                confirm('¿Cambiar el código? El viejo deja de servir (quienes ya entraron siguen dentro).') &&
-                run('code', async () => (await newInviteCode(org.id), reloadCode()), 'Código nuevo listo.')
+                confirm(
+                  "¿Cambiar el código? El viejo deja de servir (quienes ya entraron siguen dentro).",
+                ) &&
+                run(
+                  "code",
+                  async () => (await newInviteCode(org.id), reloadCode()),
+                  "Código nuevo listo.",
+                )
               }
             >
               Cambiar código
@@ -70,7 +116,12 @@ export default function Team() {
           )}
           {isAdmin && (
             <div className="grid gap-3 border-t border-black/5 pt-4">
-              <Input label="Nombre de la empresa" hint="lo ven los candidatos" value={orgName} onChange={(e) => setOrgName(e.target.value)} />
+              <Input
+                label="Nombre de la empresa"
+                hint="lo ven los candidatos"
+                value={orgName}
+                onChange={(e) => setOrgName(e.target.value)}
+              />
               <Input
                 label="Correo de contacto"
                 hint="sale en el aviso de privacidad y en el portal del candidato"
@@ -79,13 +130,29 @@ export default function Team() {
                 value={contact}
                 onChange={(e) => setContact(e.target.value)}
               />
-              {!contactOk && <p className="-mt-2 text-xs text-red-700">Revisa el correo.</p>}
+              {!contactOk && (
+                <p className="-mt-2 text-xs text-red-700">Revisa el correo.</p>
+              )}
               <Button
                 className="justify-self-start"
                 variant="secondary"
-                disabled={!orgName.trim() || !contactOk || (orgName === org.name && contact.trim() === (org.contact_email ?? ''))}
-                busy={busy === 'org'}
-                onClick={() => run('org', async () => (await updateOrg(org.id, orgName, contact), await reloadMemberships()), 'Datos de la empresa guardados.')}
+                disabled={
+                  !orgName.trim() ||
+                  !contactOk ||
+                  (orgName === org.name &&
+                    contact.trim() === (org.contact_email ?? ""))
+                }
+                busy={busy === "org"}
+                onClick={() =>
+                  run(
+                    "org",
+                    async () => (
+                      await updateOrg(org.id, orgName, contact),
+                      await reloadMemberships()
+                    ),
+                    "Datos de la empresa guardados.",
+                  )
+                }
               >
                 Guardar
               </Button>
@@ -94,7 +161,9 @@ export default function Team() {
         </Card>
 
         <Card>
-          <h2 className="mb-3 font-bold">Personas ({members?.length ?? '…'})</h2>
+          <h2 className="mb-3 font-bold">
+            Personas ({members?.length ?? "…"})
+          </h2>
           {loading && !members ? (
             <Spinner />
           ) : error ? (
@@ -102,12 +171,20 @@ export default function Team() {
           ) : (
             <ul className="divide-y divide-black/5">
               {members!.map((m) => (
-                <li key={m.user_id} className="flex flex-wrap items-center gap-2 py-3">
+                <li
+                  key={m.user_id}
+                  className="flex flex-wrap items-center gap-2 py-3"
+                >
                   <div className="min-w-[12rem] flex-1">
                     <div className="truncate font-semibold">
-                      {m.display_name || 'Sin nombre'} {m.user_id === me && <span className="font-normal text-black/40">(tú)</span>}
+                      {m.display_name || "Sin nombre"}{" "}
+                      {m.user_id === me && (
+                        <span className="font-normal text-black/40">(tú)</span>
+                      )}
                     </div>
-                    <div className="truncate text-xs text-black/50">{m.email}</div>
+                    <div className="truncate text-xs text-black/50">
+                      {m.email}
+                    </div>
                   </div>
                   {isAdmin && m.user_id !== me ? (
                     <>
@@ -115,7 +192,20 @@ export default function Team() {
                         className="w-auto py-1.5 text-sm"
                         value={m.role}
                         aria-label="Rol"
-                        onChange={(e) => run('role', async () => (await setMemberRole(org.id, m.user_id, e.target.value as Role), reload()), 'Rol cambiado.')}
+                        onChange={(e) =>
+                          run(
+                            "role",
+                            async () => (
+                              await setMemberRole(
+                                org.id,
+                                m.user_id,
+                                e.target.value as Role,
+                              ),
+                              reload()
+                            ),
+                            "Rol cambiado.",
+                          )
+                        }
                       >
                         {ROLE_ORDER.map((r) => (
                           <option key={r} value={r}>
@@ -123,14 +213,30 @@ export default function Team() {
                           </option>
                         ))}
                       </Select>
-                      {m.role !== 'admin' && (
-                        <label className="flex cursor-pointer items-center gap-2 rounded-xl px-2 py-1.5 text-xs font-semibold text-black/70 ring-1 ring-black/10" title="Puede ver y hacer los roles de pago">
+                      {m.role !== "admin" && (
+                        <label
+                          className="flex cursor-pointer items-center gap-2 rounded-xl px-2 py-1.5 text-xs font-semibold text-black/70 ring-1 ring-black/10"
+                          title="Puede ver y hacer los roles de pago"
+                        >
                           <input
                             type="checkbox"
                             className="size-4 accent-[#56652a]"
                             checked={!!m.payroll}
                             onChange={(e) =>
-                              run('pay', async () => (await setMemberPayroll(org.id, m.user_id, e.target.checked), reload()), e.target.checked ? 'Ahora tiene acceso a nómina.' : 'Ya no tiene acceso a nómina.')
+                              run(
+                                "pay",
+                                async () => (
+                                  await setMemberPayroll(
+                                    org.id,
+                                    m.user_id,
+                                    e.target.checked,
+                                  ),
+                                  reload()
+                                ),
+                                e.target.checked
+                                  ? "Ahora tiene acceso a nómina."
+                                  : "Ya no tiene acceso a nómina.",
+                              )
                             }
                           />
                           Nómina
@@ -139,15 +245,31 @@ export default function Team() {
                       <Button
                         variant="danger"
                         className="px-3 py-1.5"
-                        onClick={() => confirm(`¿Quitar a ${m.display_name || m.email} del equipo?`) && run('rm', async () => (await removeMember(org.id, m.user_id), reload()), 'Quitado del equipo.')}
+                        onClick={() =>
+                          confirm(
+                            `¿Quitar a ${m.display_name || m.email} del equipo?`,
+                          ) &&
+                          run(
+                            "rm",
+                            async () => (
+                              await removeMember(org.id, m.user_id),
+                              reload()
+                            ),
+                            "Quitado del equipo.",
+                          )
+                        }
                       >
                         Quitar
                       </Button>
                     </>
                   ) : (
                     <span className="flex gap-1.5">
-                      <Badge tone={ROLES[m.role]?.tone ?? 'gray'}>{roleLabel(m.role)}</Badge>
-                      {m.role !== 'admin' && m.payroll && <Badge tone="blue">Nómina</Badge>}
+                      <Badge tone={ROLES[m.role]?.tone ?? "gray"}>
+                        {roleLabel(m.role)}
+                      </Badge>
+                      {m.role !== "admin" && m.payroll && (
+                        <Badge tone="blue">Nómina</Badge>
+                      )}
                     </span>
                   )}
                 </li>
@@ -161,38 +283,79 @@ export default function Team() {
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-xs text-black/40">Quien entra con el código empieza como Reclutador; el administrador le cambia el rol. <b>Nómina</b> solo la ven los administradores y a quienes les marques la casilla. Los candidatos nunca entran aquí: usan solo sus links.</p>
+          <a
+            href="./manual/"
+            target="_blank"
+            rel="noopener"
+            className="mt-3 inline-block text-sm font-semibold text-brand"
+          >
+            📘 Abrir el manual de uso →
+          </a>
+          <p className="mt-2 text-xs text-black/40">
+            Quien entra con el código empieza como Reclutador; el administrador
+            le cambia el rol. <b>Nómina</b> solo la ven los administradores y a
+            quienes les marques la casilla. Los candidatos nunca entran aquí:
+            usan solo sus links.
+          </p>
         </Card>
 
         <Card className="space-y-4">
           <h2 className="font-bold">Tu cuenta</h2>
           <div className="text-sm text-black/60">{session.user.email}</div>
           <div className="flex gap-2">
-            <Input label="Tu nombre" value={myName} onChange={(e) => setMyName(e.target.value)} />
+            <Input
+              label="Tu nombre"
+              value={myName}
+              onChange={(e) => setMyName(e.target.value)}
+            />
             <Button
               className="self-end"
               variant="secondary"
               disabled={!myName.trim() || myName === membership.display_name}
-              busy={busy === 'name'}
-              onClick={() => run('name', async () => (await setDisplayName(org.id, me, myName), await reloadMemberships(), reload()), 'Nombre guardado.')}
+              busy={busy === "name"}
+              onClick={() =>
+                run(
+                  "name",
+                  async () => (
+                    await setDisplayName(org.id, me, myName),
+                    await reloadMemberships(),
+                    reload()
+                  ),
+                  "Nombre guardado.",
+                )
+              }
             >
               Guardar
             </Button>
           </div>
           <div className="flex gap-2">
-            <Input label="Contraseña nueva" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} />
+            <Input
+              label="Contraseña nueva"
+              type="password"
+              autoComplete="new-password"
+              value={pw}
+              onChange={(e) => setPw(e.target.value)}
+            />
             <Button
               className="self-end"
               variant="secondary"
               disabled={pw.length < 6}
-              busy={busy === 'pw'}
-              onClick={() => run('pw', async () => (await changePassword(pw), setPw('')), 'Contraseña cambiada.')}
+              busy={busy === "pw"}
+              onClick={() =>
+                run(
+                  "pw",
+                  async () => (await changePassword(pw), setPw("")),
+                  "Contraseña cambiada.",
+                )
+              }
             >
               Cambiar
             </Button>
           </div>
           {isAdmin && admins <= 1 && (members?.length ?? 0) > 1 && (
-            <p className="text-xs text-black/50">Eres el único administrador: si te vas, nombra a otro antes.</p>
+            <p className="text-xs text-black/50">
+              Eres el único administrador: si te vas, nombra a otro antes.
+            </p>
           )}
           <div className="flex flex-wrap gap-2 border-t border-black/5 pt-4">
             <Button variant="secondary" onClick={() => signOut()}>
@@ -202,8 +365,17 @@ export default function Team() {
               variant="danger"
               disabled={isAdmin && admins <= 1 && (members?.length ?? 0) > 1}
               onClick={() =>
-                confirm(`¿Salir de ${org.name}? Necesitarás el código para volver.`) &&
-                run('leave', async () => (await removeMember(org.id, me), await reloadMemberships()), 'Saliste del equipo.')
+                confirm(
+                  `¿Salir de ${org.name}? Necesitarás el código para volver.`,
+                ) &&
+                run(
+                  "leave",
+                  async () => (
+                    await removeMember(org.id, me),
+                    await reloadMemberships()
+                  ),
+                  "Saliste del equipo.",
+                )
               }
             >
               Salir de esta empresa
@@ -213,9 +385,15 @@ export default function Team() {
 
         <Card className="space-y-3">
           <h2 className="font-bold">Empresas</h2>
-          <p className="text-sm text-black/60">Si trabajas con más de una empresa o área, cambia aquí entre ellas.</p>
+          <p className="text-sm text-black/60">
+            Si trabajas con más de una empresa o área, cambia aquí entre ellas.
+          </p>
           {memberships.length > 1 && (
-            <Select value={org.id} onChange={(e) => switchOrg(e.target.value)} aria-label="Empresa">
+            <Select
+              value={org.id}
+              onChange={(e) => switchOrg(e.target.value)}
+              aria-label="Empresa"
+            >
               {memberships.map((m) => (
                 <option key={m.org.id} value={m.org.id}>
                   {m.org.name}
@@ -228,18 +406,23 @@ export default function Team() {
           </Button>
         </Card>
       </div>
-      <Modal open={adding} onClose={() => setAdding(false)} title="Otra empresa" wide>
+      <Modal
+        open={adding}
+        onClose={() => setAdding(false)}
+        title="Otra empresa"
+        wide
+      >
         <div className="-m-4">
           <Welcome
             defaultName={membership.display_name}
             onDone={async () => {
-              await reloadMemberships()
-              setAdding(false)
-              toast('Listo. Cámbiate de empresa aquí mismo.')
+              await reloadMemberships();
+              setAdding(false);
+              toast("Listo. Cámbiate de empresa aquí mismo.");
             }}
           />
         </div>
       </Modal>
     </>
-  )
+  );
 }
