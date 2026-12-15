@@ -41,7 +41,7 @@ export default function Team() {
     loading,
     reload,
   } = useAsync(() => listMembers(org.id), [org.id]);
-  const { data: code, reload: reloadCode } = useAsync(
+  const { data: code, error: codeError, reload: reloadCode } = useAsync(
     async () => (isAdmin ? getInviteCode(org.id) : ""),
     [org.id, isAdmin],
   );
@@ -79,7 +79,8 @@ export default function Team() {
               ? "Tus compañeros de RR. HH. o jefes crean su cuenta en TALENT ASSESS y entran con este código. Empiezan como Reclutador; luego les eliges el rol."
               : "Para sumar a alguien, pídele el código de invitación a un administrador."}
           </p>
-          {isAdmin && (
+          {isAdmin && codeError && <ErrorBox>{codeError}</ErrorBox>}
+          {isAdmin && !codeError && (
             <div className="flex items-center gap-3">
               <code className="rounded-xl bg-brand-soft px-4 py-2 font-mono text-2xl font-bold tracking-widest text-brand">
                 {code ?? "…"}
