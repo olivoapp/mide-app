@@ -41,7 +41,7 @@ export default function Welcome({ defaultName, onDone }: { defaultName: string; 
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
         <Card>
           <h2 className="font-bold">Crear mi empresa</h2>
-          <p className="mt-1 mb-4 text-sm text-black/60">Si eres el primero de tu empresa en usar la plataforma.</p>
+          <p className="mt-1 mb-4 text-sm text-black/60">Si eres el primero de tu empresa en usar la plataforma. El equipo de TALENT ASSESS la aprueba antes de que puedas usarla.</p>
           <Input placeholder="Nombre de la empresa" value={org} onChange={(e) => setOrg(e.target.value)} />
           <Button className="mt-3 w-full" busy={busy === 'crear'} onClick={() => run('crear')}>
             Crear
@@ -49,7 +49,7 @@ export default function Welcome({ defaultName, onDone }: { defaultName: string; 
         </Card>
         <Card>
           <h2 className="font-bold">Unirme con un código</h2>
-          <p className="mt-1 mb-4 text-sm text-black/60">Si un compañero ya creó la empresa y te pasó el código.</p>
+          <p className="mt-1 mb-4 text-sm text-black/60">Si un compañero ya creó la empresa y te pasó el código. Un administrador debe aprobarte para entrar.</p>
           <Input placeholder="Ej. 7F3A9C21" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} className="font-mono tracking-widest uppercase" />
           <Button variant="secondary" className="mt-3 w-full" busy={busy === 'unirse'} onClick={() => run('unirse')}>
             Unirme

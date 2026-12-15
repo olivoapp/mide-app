@@ -140,6 +140,8 @@ export interface Org {
   name: string
   slug: string
   contact_email?: string | null
+  /** false: empresa nueva esperando la aprobación del dueño de TALENT ASSESS. */
+  approved?: boolean
 }
 
 export interface Member {
@@ -150,6 +152,8 @@ export interface Member {
   email: string | null
   /** Acceso a nómina (el administrador siempre lo tiene). */
   payroll?: boolean
+  /** false: pidió entrar con el código y espera aprobación. */
+  approved?: boolean
   joined_at: string
 }
 

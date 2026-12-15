@@ -13,3 +13,4 @@ $PSQL -d mide_test -f ../schema.sql   # se puede ejecutar dos veces
 $PSQL -d mide_test -f tests.sql
 $PSQL -d mide_test -f tests_recruit.sql
 $PSQL -d mide_test -f tests_payroll.sql
+$PSQL -d mide_test -f tests_approval.sql

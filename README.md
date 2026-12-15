@@ -43,6 +43,8 @@ App web para **publicar vacantes, recibir postulaciones, evaluar candidatos y em
 
 Los permisos se cumplen en la base de datos, no solo en la pantalla.
 
+**Nadie entra sin permiso:** quien usa el código queda en espera hasta que un administrador lo apruebe en Equipo. Quien crea una empresa nueva espera a que el dueño de TALENT ASSESS la apruebe.
+
 ### Nómina (fase 4)
 
 Solo para administradores y a quienes el administrador les marque "Nómina" en Equipo. Los candidatos nunca la ven.

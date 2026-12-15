@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from "react";
-import { watchResponses } from "../cloud/api";
+import { amOwner, listMembers, pendingOrgs, watchResponses } from "../cloud/api";
+import { useAsync } from "../app/useAsync";
 import { useApp } from "../app/context";
 import { toast } from "../lib/toast";
 import { href, useRoute } from "../router";
@@ -66,6 +67,14 @@ function Icon({ d }: { d: string }) {
 
 export default function Shell() {
   const { membership } = useApp();
+  // Solicitudes por aprobar (personas con el código y, para el dueño, empresas nuevas).
+  const isAdmin = membership.role === "admin";
+  const { data: waiting } = useAsync(async () => {
+    if (!isAdmin) return 0;
+    const people = (await listMembers(membership.org.id)).filter((m) => m.approved === false).length;
+    const orgs = (await amOwner()) ? (await pendingOrgs().catch(() => [])).length : 0;
+    return people + orgs;
+  }, [membership.org.id, isAdmin]);
   const route = useRoute();
   const [p0, p1, p2] = route.parts;
   const section =
@@ -150,6 +159,9 @@ export default function Shell() {
               )}
               <Icon d={n.icon} />
               {n.label}
+              {n.id === "equipo" && !!waiting && (
+                <span className="ml-auto rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold text-white">{waiting}</span>
+              )}
             </a>
           ))}
         </nav>
@@ -193,7 +205,12 @@ export default function Shell() {
             href={href(`/${n.id}`)}
             className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 py-2 text-[10.5px] font-semibold ${section === n.id ? "text-brand" : "text-black/45"}`}
           >
-            <Icon d={n.icon} />
+            <span className="relative">
+              <Icon d={n.icon} />
+              {n.id === "equipo" && !!waiting && (
+                <span className="absolute -top-1.5 -right-2.5 grid min-w-4 place-items-center rounded-full bg-accent px-1 text-[9px] font-bold text-white">{waiting}</span>
+              )}
+            </span>
             {n.label}
           </a>
         ))}

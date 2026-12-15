@@ -34,6 +34,21 @@ alter table public.mide_members drop constraint if exists mide_members_role_chec
 update public.mide_members set role = 'reclutador' where role not in ('admin', 'psicologo', 'reclutador', 'jefe');
 alter table public.mide_members add constraint mide_members_role_check check (role in ('admin', 'psicologo', 'reclutador', 'jefe'));
 alter table public.mide_members alter column role set default 'reclutador';
+-- Aprobación: quien entra con el código queda pendiente hasta que un administrador lo apruebe.
+-- Los que ya estaban quedan aprobados (default true); mide_join_org inserta false.
+alter table public.mide_members add column if not exists approved boolean not null default true;
+-- Empresas nuevas: las aprueba el dueño de TALENT ASSESS (mide_owners). Las que ya existían quedan aprobadas.
+alter table public.mide_orgs add column if not exists approved boolean not null default true;
+create table if not exists public.mide_owners (
+  user_id uuid primary key references auth.users on delete cascade,
+  created_at timestamptz not null default now()
+);
+alter table public.mide_owners enable row level security;
+revoke all on public.mide_owners from anon, authenticated;
+-- La primera vez: los administradores de las empresas que ya existen son los dueños.
+insert into public.mide_owners (user_id)
+  select distinct user_id from public.mide_members where role = 'admin' and not exists (select 1 from public.mide_owners)
+  on conflict do nothing;
 
 -- Pruebas: preguntas y ajustes en JSON.
 create table if not exists public.mide_tests (
@@ -101,18 +116,24 @@ create index if not exists mide_resp_inv_idx on public.mide_responses (invitatio
 
 create or replace function public.mide_is_member(o uuid) returns boolean
 language sql stable security definer set search_path = public, extensions as $$
+  select exists (select 1 from mide_members where org_id = o and user_id = auth.uid() and approved) and exists (select 1 from mide_orgs g where g.id = o and g.approved)
+$$;
+
+-- Tiene fila en la empresa, aprobada o pendiente (solo para ver el nombre de la empresa y su propia solicitud).
+create or replace function public.mide_has_row(o uuid) returns boolean
+language sql stable security definer set search_path = public, extensions as $$
   select exists (select 1 from mide_members where org_id = o and user_id = auth.uid())
 $$;
 
 create or replace function public.mide_is_admin(o uuid) returns boolean
 language sql stable security definer set search_path = public, extensions as $$
-  select exists (select 1 from mide_members where org_id = o and user_id = auth.uid() and role = 'admin')
+  select exists (select 1 from mide_members where org_id = o and user_id = auth.uid() and role = 'admin' and approved) and exists (select 1 from mide_orgs g where g.id = o and g.approved)
 $$;
 
 -- Rol de quien usa la app en esa empresa (null si no es parte).
 create or replace function public.mide_role(o uuid) returns text
 language sql stable security definer set search_path = public, extensions as $$
-  select role from mide_members where org_id = o and user_id = auth.uid()
+  select role from mide_members where org_id = o and user_id = auth.uid() and approved and exists (select 1 from mide_orgs g where g.id = o and g.approved)
 $$;
 
 -- Puede crear y cambiar (vacantes, pruebas, envíos, estados). El jefe solo mira, califica y anota.
@@ -156,12 +177,12 @@ alter table public.mide_invitations enable row level security;
 alter table public.mide_responses enable row level security;
 
 drop policy if exists mide_orgs_select on public.mide_orgs;
-create policy mide_orgs_select on public.mide_orgs for select to authenticated using (mide_is_member(id));
+create policy mide_orgs_select on public.mide_orgs for select to authenticated using (mide_has_row(id));
 drop policy if exists mide_orgs_update on public.mide_orgs;
 create policy mide_orgs_update on public.mide_orgs for update to authenticated using (mide_is_admin(id)) with check (mide_is_admin(id));
 
 drop policy if exists mide_members_select on public.mide_members;
-create policy mide_members_select on public.mide_members for select to authenticated using (mide_is_member(org_id));
+create policy mide_members_select on public.mide_members for select to authenticated using (mide_is_member(org_id) or user_id = auth.uid());
 drop policy if exists mide_members_update on public.mide_members;
 create policy mide_members_update on public.mide_members for update to authenticated
   using (mide_is_admin(org_id) or user_id = auth.uid())
@@ -224,8 +245,8 @@ begin
   if auth.uid() is null then raise exception 'sin_sesion'; end if;
   select id into o from mide_orgs where invite_code = upper(trim(p_code));
   if o is null then raise exception 'codigo_invalido'; end if;
-  insert into mide_members (org_id, user_id, role, display_name, email)
-    values (o, auth.uid(), 'reclutador', trim(coalesce(p_display, '')), auth.jwt() ->> 'email')
+  insert into mide_members (org_id, user_id, role, display_name, email, approved)
+    values (o, auth.uid(), 'reclutador', trim(coalesce(p_display, '')), auth.jwt() ->> 'email', false)
     on conflict (org_id, user_id) do nothing;
   return o;
 end $$;
@@ -486,7 +507,7 @@ end $$;
 
 -- El código de invitación solo lo lee un administrador (con mide_invite_code).
 revoke select on public.mide_orgs from anon, authenticated;
-grant select (id, name, slug, contact_email, created_at) on public.mide_orgs to authenticated;
+grant select (id, name, slug, contact_email, created_at, approved) on public.mide_orgs to authenticated;
 
 create or replace function public.mide_invite_code(p_org uuid)
 returns text language plpgsql stable security definer set search_path = public, extensions as $$
@@ -820,8 +841,11 @@ returns uuid language plpgsql security definer set search_path = public, extensi
 declare new_id uuid;
 begin
   if auth.uid() is null then raise exception 'sin_sesion'; end if;
-  insert into mide_orgs (name, slug)
-    values (trim(p_name), left(coalesce(nullif(mide_slugify(p_name), ''), 'empresa'), 40) || '-' || substr(encode(gen_random_bytes(3), 'hex'), 1, 4))
+  -- La primera empresa de todas: quien la crea es el dueño de TALENT ASSESS.
+  if not exists (select 1 from mide_owners) then insert into mide_owners (user_id) values (auth.uid()); end if;
+  insert into mide_orgs (name, slug, approved)
+    values (trim(p_name), left(coalesce(nullif(mide_slugify(p_name), ''), 'empresa'), 40) || '-' || substr(encode(gen_random_bytes(3), 'hex'), 1, 4),
+            exists (select 1 from mide_owners where user_id = auth.uid()))
     returning id into new_id;
   insert into mide_members (org_id, user_id, role, display_name, email)
     values (new_id, auth.uid(), 'admin', trim(coalesce(p_display, '')), auth.jwt() ->> 'email');
@@ -851,11 +875,11 @@ begin
     execute 'drop policy if exists mide_cv_read on storage.objects';
     execute $p$create policy mide_cv_read on storage.objects for select to authenticated
       using (bucket_id = 'mide-cv' and exists (select 1 from public.mide_members m
-        where m.user_id = auth.uid() and m.org_id::text = (storage.foldername(name))[1]))$p$;
+        where m.user_id = auth.uid() and m.approved and exists (select 1 from public.mide_orgs g where g.id = m.org_id and g.approved) and m.org_id::text = (storage.foldername(name))[1]))$p$;
     execute 'drop policy if exists mide_cv_delete on storage.objects';
     execute $p$create policy mide_cv_delete on storage.objects for delete to authenticated
       using (bucket_id = 'mide-cv' and exists (select 1 from public.mide_members m
-        where m.user_id = auth.uid() and m.org_id::text = (storage.foldername(name))[1]))$p$;
+        where m.user_id = auth.uid() and m.approved and exists (select 1 from public.mide_orgs g where g.id = m.org_id and g.approved) and m.org_id::text = (storage.foldername(name))[1]))$p$;
   end if;
 end $$;
 
@@ -878,7 +902,7 @@ alter table public.mide_members add column if not exists payroll boolean not nul
 -- ¿Tiene acceso a nómina? (el administrador siempre).
 create or replace function public.mide_can_payroll(o uuid) returns boolean
 language sql stable security definer set search_path = public, extensions as $$
-  select exists (select 1 from mide_members where org_id = o and user_id = auth.uid() and (role = 'admin' or payroll))
+  select exists (select 1 from mide_members where org_id = o and user_id = auth.uid() and approved and (role = 'admin' or payroll)) and exists (select 1 from mide_orgs g where g.id = o and g.approved)
 $$;
 
 -- El acceso propio tal como está guardado (para que nadie se lo dé a sí mismo).
@@ -891,7 +915,7 @@ drop policy if exists mide_members_update on public.mide_members;
 create policy mide_members_update on public.mide_members for update to authenticated
   using (mide_is_admin(org_id) or user_id = auth.uid())
   with check (mide_is_admin(org_id) or (user_id = auth.uid() and role = mide_role(org_id) and payroll = mide_payroll_flag(org_id)));
-grant update (display_name, role, payroll) on public.mide_members to authenticated;
+grant update (display_name, role, payroll, approved) on public.mide_members to authenticated;
 
 -- Empleados.
 create table if not exists public.mide_employees (
@@ -956,3 +980,40 @@ begin
 end $$;
 drop trigger if exists mide_run_guard on public.mide_payroll_runs;
 create trigger mide_run_guard before update or delete on public.mide_payroll_runs for each row execute function public.mide_run_guard();
+
+
+-- ---------- Aprobaciones ----------
+-- Quien entra con el código queda pendiente (mide_members.approved) hasta que el administrador lo apruebe.
+-- Quien crea una empresa nueva espera a que el dueño de TALENT ASSESS la apruebe (mide_orgs.approved).
+
+create or replace function public.mide_is_owner() returns boolean
+language sql stable security definer set search_path = public, extensions as $$
+  select exists (select 1 from mide_owners where user_id = auth.uid())
+$$;
+revoke all on function public.mide_is_owner() from public, anon;
+grant execute on function public.mide_is_owner() to authenticated;
+
+create or replace function public.mide_pending_orgs()
+returns table (id uuid, name text, created_at timestamptz, admin_name text, admin_email text)
+language plpgsql stable security definer set search_path = public, extensions as $$
+begin
+  if not mide_is_owner() then raise exception 'solo_dueno'; end if;
+  return query
+    select o.id, o.name, o.created_at, m.display_name, m.email
+    from mide_orgs o left join mide_members m on m.org_id = o.id and m.role = 'admin'
+    where not o.approved order by o.created_at;
+end $$;
+revoke all on function public.mide_pending_orgs() from public, anon;
+grant execute on function public.mide_pending_orgs() to authenticated;
+
+-- Aprobar (true) o rechazar (false: se borra la empresa y su solicitud).
+create or replace function public.mide_review_org(p_org uuid, p_ok boolean)
+returns void language plpgsql security definer set search_path = public, extensions as $$
+begin
+  if not mide_is_owner() then raise exception 'solo_dueno'; end if;
+  if p_ok then update mide_orgs set approved = true where id = p_org;
+  else delete from mide_orgs where id = p_org and not approved;
+  end if;
+end $$;
+revoke all on function public.mide_review_org(uuid, boolean) from public, anon;
+grant execute on function public.mide_review_org(uuid, boolean) to authenticated;

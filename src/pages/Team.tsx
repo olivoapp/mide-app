@@ -7,7 +7,11 @@ import {
   removeMember,
   updateOrg,
   setDisplayName,
+  setMemberApproved,
   setMemberPayroll,
+  amOwner,
+  pendingOrgs,
+  reviewOrg,
   setMemberRole,
   signOut,
 } from "../cloud/api";
@@ -66,12 +70,74 @@ export default function Team() {
     }
   }
 
-  const admins = members?.filter((m) => m.role === "admin").length ?? 0;
+  const admins = members?.filter((m) => m.role === "admin" && m.approved !== false).length ?? 0;
+  const pending = members?.filter((m) => m.approved === false) ?? [];
+  const active = members?.filter((m) => m.approved !== false);
+  const { data: owner } = useAsync(() => amOwner(), []);
+  const { data: orgsWaiting, reload: reloadOrgs } = useAsync(async () => (owner ? pendingOrgs() : []), [owner]);
 
   return (
     <>
       <PageHeader title="Equipo" subtitle={org.name} />
       <div className="grid gap-4 lg:grid-cols-2">
+        {isAdmin && pending.length > 0 && (
+          <Card className="ring-2 ring-accent/30 lg:col-span-2">
+            <h2 className="font-bold">Solicitudes para entrar ({pending.length})</h2>
+            <p className="mt-1 text-sm text-black/60">Estas personas usaron el código. No ven nada hasta que las apruebes. Si no las conoces, recházalas.</p>
+            <ul className="mt-3 divide-y divide-black/5">
+              {pending.map((m) => (
+                <li key={m.user_id} className="flex flex-wrap items-center gap-2 py-3">
+                  <div className="min-w-[12rem] flex-1">
+                    <div className="truncate font-semibold">{m.display_name || 'Sin nombre'}</div>
+                    <div className="truncate text-xs text-black/50">
+                      {m.email} · pidió entrar el {new Date(m.joined_at).toLocaleDateString('es-EC')}
+                    </div>
+                  </div>
+                  <Button busy={busy === 'ok' + m.user_id} onClick={() => run('ok' + m.user_id, async () => (await setMemberApproved(org.id, m.user_id), reload()), 'Aprobado: ya puede entrar como Reclutador.')}>
+                    Aprobar
+                  </Button>
+                  <Button
+                    variant="danger"
+                    busy={busy === 'no' + m.user_id}
+                    onClick={() => confirm(`¿Rechazar a ${m.display_name || m.email}?`) && run('no' + m.user_id, async () => (await removeMember(org.id, m.user_id), reload()), 'Solicitud rechazada.')}
+                  >
+                    Rechazar
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
+
+        {owner && orgsWaiting && orgsWaiting.length > 0 && (
+          <Card className="ring-2 ring-brand/30 lg:col-span-2">
+            <h2 className="font-bold">Empresas nuevas por aprobar ({orgsWaiting.length})</h2>
+            <p className="mt-1 text-sm text-black/60">Alguien creó una cuenta y una empresa nueva sin código. Como dueño de TALENT ASSESS, decides si puede usar la plataforma.</p>
+            <ul className="mt-3 divide-y divide-black/5">
+              {orgsWaiting.map((o) => (
+                <li key={o.id} className="flex flex-wrap items-center gap-2 py-3">
+                  <div className="min-w-[12rem] flex-1">
+                    <div className="truncate font-semibold">{o.name}</div>
+                    <div className="truncate text-xs text-black/50">
+                      {[o.admin_name, o.admin_email, new Date(o.created_at).toLocaleDateString('es-EC')].filter(Boolean).join(' · ')}
+                    </div>
+                  </div>
+                  <Button busy={busy === 'ook' + o.id} onClick={() => run('ook' + o.id, async () => (await reviewOrg(o.id, true), reloadOrgs()), 'Empresa aprobada.')}>
+                    Aprobar
+                  </Button>
+                  <Button
+                    variant="danger"
+                    busy={busy === 'ono' + o.id}
+                    onClick={() => confirm(`¿Rechazar y borrar la empresa ${o.name}?`) && run('ono' + o.id, async () => (await reviewOrg(o.id, false), reloadOrgs()), 'Empresa rechazada.')}
+                  >
+                    Rechazar
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
+
         <Card className="space-y-4">
           <h2 className="font-bold">Invita a tu equipo</h2>
           <p className="text-sm text-black/60">
@@ -163,7 +229,7 @@ export default function Team() {
 
         <Card>
           <h2 className="mb-3 font-bold">
-            Personas ({members?.length ?? "…"})
+            Personas ({active?.length ?? "…"})
           </h2>
           {loading && !members ? (
             <Spinner />
@@ -171,7 +237,7 @@ export default function Team() {
             <ErrorBox>{error}</ErrorBox>
           ) : (
             <ul className="divide-y divide-black/5">
-              {members!.map((m) => (
+              {active!.map((m) => (
                 <li
                   key={m.user_id}
                   className="flex flex-wrap items-center gap-2 py-3"
@@ -353,7 +419,7 @@ export default function Team() {
               Cambiar
             </Button>
           </div>
-          {isAdmin && admins <= 1 && (members?.length ?? 0) > 1 && (
+          {isAdmin && admins <= 1 && (active?.length ?? 0) > 1 && (
             <p className="text-xs text-black/50">
               Eres el único administrador: si te vas, nombra a otro antes.
             </p>
@@ -364,7 +430,7 @@ export default function Team() {
             </Button>
             <Button
               variant="danger"
-              disabled={isAdmin && admins <= 1 && (members?.length ?? 0) > 1}
+              disabled={isAdmin && admins <= 1 && (active?.length ?? 0) > 1}
               onClick={() =>
                 confirm(
                   `¿Salir de ${org.name}? Necesitarás el código para volver.`,

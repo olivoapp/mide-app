@@ -46,15 +46,25 @@ export interface Membership {
   role: Member['role']
   display_name: string
   payroll: boolean
+  /** false: entró con el código y espera que el administrador lo apruebe. */
+  approved: boolean
 }
 
+/** Puede usar la empresa: su entrada está aprobada y la empresa también. */
+export const isActive = (m: Membership) => m.approved && m.org.approved !== false
+
 export async function myMemberships(userId: string): Promise<Membership[]> {
-  const q = (cols: string) => sb().from('mide_members').select(`role, display_name, ${cols}mide_orgs(id, name, slug, contact_email)`).eq('user_id', userId).order('joined_at')
-  let r = await q('payroll, ')
-  // Si todavía no se corrió la parte de nómina del SQL, la app sigue funcionando (sin nómina para no administradores).
-  if (r.error && (r.error as { code?: string }).code === '42703') r = await q('')
-  const rows = ok(r) as unknown as { role: Member['role']; display_name: string; payroll: boolean | null; mide_orgs: Org }[]
-  return rows.filter((r) => r.mide_orgs).map((r) => ({ org: r.mide_orgs, role: r.role, display_name: r.display_name, payroll: !!r.payroll }))
+  const q = (cols: string, orgCols: string) =>
+    sb().from('mide_members').select(`role, display_name, ${cols}mide_orgs(id, name, slug, contact_email${orgCols})`).eq('user_id', userId).order('joined_at')
+  // Si todavía no se corrió el SQL nuevo, la app sigue funcionando con lo que haya.
+  const missing = (r: { error: unknown }) => !!r.error && (r.error as { code?: string }).code === '42703'
+  let r = await q('payroll, approved, ', ', approved')
+  if (missing(r)) r = await q('payroll, ', '')
+  if (missing(r)) r = await q('', '')
+  const rows = ok(r) as unknown as { role: Member['role']; display_name: string; payroll?: boolean | null; approved?: boolean | null; mide_orgs: Org }[]
+  return rows
+    .filter((r) => r.mide_orgs)
+    .map((r) => ({ org: r.mide_orgs, role: r.role, display_name: r.display_name, payroll: !!r.payroll, approved: r.approved !== false }))
 }
 
 export async function createOrg(name: string, displayName: string): Promise<string> {
@@ -87,6 +97,31 @@ export async function setMemberRole(orgId: string, userId: string, role: Member[
 
 export async function setDisplayName(orgId: string, userId: string, display_name: string) {
   ok(await sb().from('mide_members').update({ display_name: display_name.trim() }).eq('org_id', orgId).eq('user_id', userId))
+}
+
+export async function setMemberApproved(orgId: string, userId: string) {
+  ok(await sb().from('mide_members').update({ approved: true }).eq('org_id', orgId).eq('user_id', userId))
+}
+
+export async function amOwner(): Promise<boolean> {
+  const r = await sb().rpc('mide_is_owner')
+  return r.error ? false : !!r.data
+}
+
+export interface PendingOrg {
+  id: string
+  name: string
+  created_at: string
+  admin_name: string | null
+  admin_email: string | null
+}
+
+export async function pendingOrgs(): Promise<PendingOrg[]> {
+  return ok(await sb().rpc('mide_pending_orgs')) as PendingOrg[]
+}
+
+export async function reviewOrg(orgId: string, approve: boolean) {
+  ok(await sb().rpc('mide_review_org', { p_org: orgId, p_ok: approve }))
 }
 
 export async function removeMember(orgId: string, userId: string) {

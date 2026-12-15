@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { getSession, myMemberships, onAuthChange, type Membership } from './cloud/api'
+import { getSession, isActive, myMemberships, onAuthChange, type Membership } from './cloud/api'
 import { friendlyError } from './cloud/errors'
 import { AppCtx } from './app/context'
 import { Button, ErrorBox, Spinner, Toaster } from './components/ui'
 import Shell from './components/Shell'
 import Login from './pages/Login'
 import Welcome from './pages/Welcome'
+import Pending from './pages/Pending'
 import Respond from './pages/Respond'
 import Jobs from './pages/Jobs'
 import JobPage from './pages/JobPage'
@@ -95,9 +96,12 @@ function Signed({ session }: { session: Session }) {
   if (memberships.length === 0)
     return <Welcome defaultName={(session.user.user_metadata?.name as string | undefined) ?? ''} onDone={reloadMemberships} />
 
-  const membership = memberships.find((m) => m.org.id === orgId) ?? memberships[0]
+  // Solo se entra a empresas aprobadas; si no hay ninguna, se muestra la espera.
+  const active = memberships.filter(isActive)
+  if (active.length === 0) return <Pending membership={memberships[0]} userId={userId} onChange={reloadMemberships} />
+  const membership = active.find((m) => m.org.id === orgId) ?? active[0]
   return (
-    <AppCtx.Provider value={{ session, membership, memberships, switchOrg, reloadMemberships }}>
+    <AppCtx.Provider value={{ session, membership, memberships: active, switchOrg, reloadMemberships }}>
       <Shell />
     </AppCtx.Provider>
   )

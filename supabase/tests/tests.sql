@@ -58,6 +58,23 @@ set role authenticated;
 do $$ begin assert (select count(*) from mide_orgs) = 0, 'Luis no ve la empresa antes de unirse'; end $$;
 select mide_join_org(lower(:'code'), 'Luis');
 do $$ begin assert (select count(*) from mide_orgs) = 1, 'Luis ve la empresa'; end $$;
+-- Queda pendiente: ve el nombre de la empresa, pero no es miembro ni se puede aprobar solo.
+do $$ begin assert not mide_is_member((select id from mide_orgs limit 1)), 'pendiente no es miembro'; end $$;
+do $$ begin assert (select count(*) from mide_members) = 1, 'pendiente solo ve su propia fila'; end $$;
+do $$ begin
+  update mide_members set approved = true where user_id = auth.uid();
+  if exists (select 1 from mide_members where user_id = auth.uid() and approved) then raise exception 'se aprobó solo'; end if;
+exception when insufficient_privilege then null;
+end $$;
+reset role;
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+set role authenticated;
+do $$ begin assert (select count(*) from mide_members where not approved) = 1, 'Ana ve la solicitud'; end $$;
+update mide_members set approved = true where user_id = '22222222-2222-2222-2222-222222222222';
+reset role;
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+set role authenticated;
+do $$ begin assert mide_is_member((select id from mide_orgs limit 1)), 'aprobado ya es miembro'; end $$;
 -- Un miembro no puede hacerse admin.
 do $$ begin
   update mide_members set role = 'admin' where user_id = auth.uid();
