@@ -1,10 +1,11 @@
-import { listInvitations, listResponses, listTests } from '../cloud/api'
+import { listApplications, listCandidates, listInvitations, listResponses, listTests, listVacancies } from '../cloud/api'
 import { useApp } from '../app/context'
 import { useAsync } from '../app/useAsync'
 import { useLiveReload } from '../app/useLiveReload'
 import { useNow } from '../app/useNow'
 import { ago } from '../lib/format'
 import { KIND_LABEL } from '../lib/types'
+import { APP_STATUS } from '../lib/recruit'
 import { href } from '../router'
 import { Badge, Card, Empty, ErrorBox, LevelBadge, LinkButton, PageHeader, ScoreBar, Spinner, Stat } from '../components/ui'
 
@@ -13,8 +14,10 @@ export default function Home() {
   const orgId = membership.org.id
   const { data, error, loading, reload } = useAsync(
     async () => {
-      const [tests, invitations, responses] = await Promise.all([listTests(orgId), listInvitations(orgId), listResponses(orgId)])
-      return { tests, invitations, responses }
+      const [tests, invitations, responses, vacancies, apps, candidates] = await Promise.all([
+        listTests(orgId), listInvitations(orgId), listResponses(orgId), listVacancies(orgId), listApplications(orgId), listCandidates(orgId),
+      ])
+      return { tests, invitations, responses, vacancies, apps, candidates }
     },
     [orgId],
   )
@@ -24,7 +27,7 @@ export default function Home() {
   const hello = membership.display_name ? `Hola, ${membership.display_name.split(' ')[0]}` : 'Hola'
   if (loading && !data) return <Spinner />
   if (error && !data) return <ErrorBox>{error}</ErrorBox>
-  const { tests, invitations, responses } = data!
+  const { tests, invitations, responses, vacancies, apps, candidates } = data!
   const testById = new Map(tests.map((t) => [t.id, t]))
   const active = tests.filter((t) => !t.archived)
   const pending = invitations.filter((i) => !i.multi && (i.status === 'pendiente' || i.status === 'en_curso'))
@@ -37,15 +40,52 @@ export default function Home() {
       <PageHeader
         title={hello}
         subtitle={membership.org.name}
-        actions={<LinkButton href={href('/pruebas?nueva=1')}>+ Nueva prueba</LinkButton>}
+        actions={
+          <>
+            <LinkButton variant="secondary" href={href('/pruebas?nueva=1')}>+ Nueva prueba</LinkButton>
+            <LinkButton href={href('/vacantes')}>Vacantes</LinkButton>
+          </>
+        }
       />
+
+      {vacancies.length + apps.length > 0 && (
+        <div className="mb-6">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Stat label="Vacantes publicadas" value={vacancies.filter((v) => v.status === 'publicada').length} />
+            <Stat label="Postulaciones (7 días)" value={apps.filter((a) => Date.parse(a.created_at) > weekAgo).length} hint={`${apps.length} en total`} />
+            <Stat label="Por revisar" value={apps.filter((a) => a.status === 'evaluado').length} hint="terminaron sus pruebas" />
+            <Stat label="Candidatos" value={candidates.length} hint={`${apps.filter((a) => a.status === 'contratado').length} contratados`} />
+          </div>
+          {apps.length > 0 && (
+            <Card className="mt-4">
+              <h2 className="mb-3 font-bold">Últimas postulaciones</h2>
+              <ul className="-mx-2 divide-y divide-black/5">
+                {apps.slice(0, 6).map((a) => (
+                  <li key={a.id}>
+                    <a href={href(`/postulacion/${a.id}`)} className="flex items-center gap-3 rounded-xl px-2 py-3 hover:bg-black/[0.03]">
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate font-semibold">{candidates.find((c) => c.id === a.candidate_id)?.full_name ?? a.profile?.full_name}</div>
+                        <div className="truncate text-xs text-black/50">
+                          {vacancies.find((v) => v.id === a.vacancy_id)?.title} · {ago(a.created_at)}
+                        </div>
+                      </div>
+                      <Badge tone={APP_STATUS[a.status].tone}>{APP_STATUS[a.status].label}</Badge>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+          <h2 className="mt-8 text-lg font-bold">Evaluaciones</h2>
+        </div>
+      )}
 
       {tests.length === 0 ? (
         <Empty
-          title="Empieza creando tu primera prueba"
-          action={<LinkButton href={href('/pruebas?nueva=1')}>Crear prueba</LinkButton>}
+          title="Empieza en 3 pasos"
+          action={<LinkButton href={href('/pruebas?nueva=1')}>1. Crear una prueba</LinkButton>}
         >
-          Usa una plantilla lista (personalidad, razonamiento, desempeño, clima laboral) o arma la tuya. Luego mandas el link por WhatsApp o correo y Mide califica solo.
+          1) Crea las pruebas del cargo (hay plantillas listas). 2) Crea una vacante y asígnale esas pruebas. 3) Publícala y comparte tu portal de empleos: cada persona que postule recibe sus pruebas y se califican solas.
         </Empty>
       ) : (
         <>

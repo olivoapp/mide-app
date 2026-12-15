@@ -80,3 +80,12 @@ export function shareText(test: Pick<Test, 'title' | 'kind' | 'settings'>, inv: 
     timeLimitMin: test.settings.timeLimitMin,
   })
 }
+
+/** Link público del portal de empleos de una empresa y de una vacante. */
+export function jobsUrl(slug: string, base = location.origin + location.pathname): string {
+  return `${base.replace(/#.*$/, '')}#/empleos/${slug}`
+}
+
+export function jobUrl(id: string, base = location.origin + location.pathname): string {
+  return `${base.replace(/#.*$/, '')}#/empleo/${id}`
+}

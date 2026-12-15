@@ -81,7 +81,7 @@ const bigFive: Question[] = [
   likert('p50', 'Estoy lleno de ideas.', O),
 ]
 
-/** Razonamiento: preguntas propias de Mide (libres de uso). */
+/** Razonamiento: preguntas propias del proyecto (libres de uso). */
 const reasoning: Question[] = [
   choice('r1', '¿Qué número sigue? 2, 4, 8, 16, …', ['18', '24', '32', '30'], 2),
   choice('r2', '¿Qué número sigue? 3, 6, 9, 12, …', ['14', '15', '16', '18'], 1),

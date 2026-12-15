@@ -1,5 +1,6 @@
 -- =====================================================================
--- Mide · Evaluaciones de personal
+-- TALENT ASSESS · Reclutamiento, selección y evaluación de talento
+-- (las tablas se llaman mide_* por el nombre original del proyecto; no cambiarlas)
 -- Ejecutar UNA vez en Supabase → SQL Editor → New query → Run.
 -- Se puede volver a ejecutar sin perder datos (todo es "if not exists"
 -- o "create or replace").
@@ -369,6 +370,7 @@ begin
   if not inv.multi then
     update mide_invitations set status = 'completada', completed_at = now(),
       started_at = coalesce(started_at, started) where id = inv.id;
+    if inv.application_id is not null then perform mide_after_eval(inv.application_id, t.title); end if;
   end if;
 
   return jsonb_build_object('ok', true,
@@ -410,5 +412,375 @@ begin
      and not exists (select 1 from pg_publication_tables
                      where pubname = 'supabase_realtime' and tablename = 'mide_responses') then
     alter publication supabase_realtime add table public.mide_responses;
+  end if;
+end $$;
+
+-- =====================================================================
+-- RECLUTAMIENTO: vacantes, candidatos, postulaciones y baterías
+-- =====================================================================
+
+-- Dirección pública del portal de empleos de cada empresa (#/empleos/<slug>).
+alter table public.mide_orgs add column if not exists slug text;
+create or replace function public.mide_slugify(t text) returns text language sql immutable as $$
+  select trim(both '-' from regexp_replace(lower(translate(coalesce(t, ''),
+    'áéíóúüñÁÉÍÓÚÜÑ', 'aeiouunaeiouun')), '[^a-z0-9]+', '-', 'g'))
+$$;
+update public.mide_orgs set slug = left(mide_slugify(name), 40) || '-' || substr(encode(gen_random_bytes(3), 'hex'), 1, 4)
+  where slug is null;
+alter table public.mide_orgs alter column slug set default substr(encode(gen_random_bytes(6), 'hex'), 1, 10);
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'mide_orgs_slug_key') then
+    alter table public.mide_orgs add constraint mide_orgs_slug_key unique (slug);
+  end if;
+end $$;
+
+create table if not exists public.mide_vacancies (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references public.mide_orgs on delete cascade,
+  title text not null check (length(trim(title)) between 1 and 160),
+  area text not null default '',
+  location text not null default '',
+  modality text not null default '',          -- presencial, híbrido, remoto
+  contract text not null default '',          -- tiempo completo, medio tiempo…
+  salary text not null default '',            -- texto libre ("$600 a $800" o "a convenir")
+  description text not null default '',
+  functions text not null default '',
+  education text not null default '',         -- requisitos académicos
+  education_level text not null default '',   -- nivel mínimo (bachiller, tecnólogo, tercer nivel, cuarto nivel)
+  experience_years integer not null default 0 check (experience_years between 0 and 50),
+  competencies text[] not null default '{}',
+  skills text[] not null default '{}',
+  extra text not null default '',
+  battery uuid[] not null default '{}',       -- pruebas que se asignan solas al postular
+  eval_days integer not null default 7 check (eval_days between 1 and 60),
+  status text not null default 'borrador' check (status in ('borrador', 'publicada', 'cerrada')),
+  closes_at timestamptz,
+  created_by uuid default auth.uid(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists mide_vac_org_idx on public.mide_vacancies (org_id);
+
+-- Expediente del candidato (uno por empresa y correo). profile: ver src/lib/profile.ts
+create table if not exists public.mide_candidates (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references public.mide_orgs on delete cascade,
+  email text not null,
+  full_name text not null,
+  phone text not null default '',
+  profile jsonb not null default '{}'::jsonb,
+  cv_path text,
+  consent_at timestamptz,
+  consent_version text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (org_id, email)
+);
+create index if not exists mide_cand_org_idx on public.mide_candidates (org_id);
+
+create table if not exists public.mide_applications (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references public.mide_orgs on delete cascade,
+  vacancy_id uuid not null references public.mide_vacancies on delete cascade,
+  candidate_id uuid not null references public.mide_candidates on delete cascade,
+  portal_token text not null unique default encode(gen_random_bytes(16), 'hex'),
+  status text not null default 'postulado' check (status in
+    ('postulado', 'en_evaluacion', 'evaluado', 'entrevista', 'finalista', 'contratado', 'descartado')),
+  profile jsonb not null default '{}'::jsonb,  -- copia de lo que envió en esta postulación
+  cv_path text,
+  notes text not null default '',
+  rating integer check (rating between 1 and 5),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (vacancy_id, candidate_id)
+);
+create index if not exists mide_app_org_idx on public.mide_applications (org_id);
+create index if not exists mide_app_vac_idx on public.mide_applications (vacancy_id);
+create index if not exists mide_app_cand_idx on public.mide_applications (candidate_id);
+
+-- Historial (registro de actividad) de cada postulación.
+create table if not exists public.mide_app_events (
+  id bigint generated always as identity primary key,
+  org_id uuid not null references public.mide_orgs on delete cascade,
+  application_id uuid not null references public.mide_applications on delete cascade,
+  kind text not null,
+  detail text not null default '',
+  actor uuid,
+  created_at timestamptz not null default now()
+);
+create index if not exists mide_ev_app_idx on public.mide_app_events (application_id);
+
+-- Las pruebas de una postulación son envíos normales unidos a ella.
+alter table public.mide_invitations add column if not exists application_id uuid
+  references public.mide_applications on delete cascade;
+create index if not exists mide_inv_app_idx on public.mide_invitations (application_id);
+
+alter table public.mide_vacancies enable row level security;
+alter table public.mide_candidates enable row level security;
+alter table public.mide_applications enable row level security;
+alter table public.mide_app_events enable row level security;
+
+drop policy if exists mide_vac_all on public.mide_vacancies;
+create policy mide_vac_all on public.mide_vacancies for all to authenticated
+  using (mide_is_member(org_id)) with check (mide_is_member(org_id));
+drop policy if exists mide_cand_all on public.mide_candidates;
+create policy mide_cand_all on public.mide_candidates for all to authenticated
+  using (mide_is_member(org_id)) with check (mide_is_member(org_id));
+drop policy if exists mide_app_select on public.mide_applications;
+create policy mide_app_select on public.mide_applications for select to authenticated using (mide_is_member(org_id));
+drop policy if exists mide_app_update on public.mide_applications;
+create policy mide_app_update on public.mide_applications for update to authenticated
+  using (mide_is_member(org_id)) with check (mide_is_member(org_id));
+drop policy if exists mide_app_delete on public.mide_applications;
+create policy mide_app_delete on public.mide_applications for delete to authenticated using (mide_is_member(org_id));
+-- El equipo solo cambia estado, notas y calificación (no el expediente enviado).
+revoke update on public.mide_applications from anon, authenticated;
+grant update (status, notes, rating, updated_at) on public.mide_applications to authenticated;
+drop policy if exists mide_ev_select on public.mide_app_events;
+create policy mide_ev_select on public.mide_app_events for select to authenticated using (mide_is_member(org_id));
+drop policy if exists mide_ev_insert on public.mide_app_events;
+create policy mide_ev_insert on public.mide_app_events for insert to authenticated
+  with check (mide_is_member(org_id) and actor = auth.uid() and kind = 'nota');
+
+-- Historial automático: postulación y cambios de estado.
+create or replace function public.mide_app_log() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then
+    insert into mide_app_events (org_id, application_id, kind, detail, actor)
+      values (new.org_id, new.id, 'postulo', '', auth.uid());
+  elsif new.status is distinct from old.status then
+    insert into mide_app_events (org_id, application_id, kind, detail, actor)
+      values (new.org_id, new.id, 'estado', old.status || '→' || new.status, auth.uid());
+  end if;
+  return new;
+end $$;
+drop trigger if exists mide_app_log on public.mide_applications;
+create trigger mide_app_log after insert or update on public.mide_applications
+  for each row execute function mide_app_log();
+
+-- Al terminar una prueba de una postulación: registrar y, si ya no falta ninguna, pasar a "evaluado".
+create or replace function public.mide_after_eval(p_app uuid, p_title text)
+returns void language plpgsql security definer set search_path = public as $$
+declare a mide_applications;
+begin
+  select * into a from mide_applications where id = p_app;
+  if not found then return; end if;
+  insert into mide_app_events (org_id, application_id, kind, detail) values (a.org_id, a.id, 'prueba', p_title);
+  if a.status in ('postulado', 'en_evaluacion') and not exists (
+      select 1 from mide_invitations where application_id = a.id and status in ('pendiente', 'en_curso')) then
+    update mide_applications set status = 'evaluado', updated_at = now() where id = a.id;
+  end if;
+end $$;
+revoke all on function public.mide_after_eval(uuid, text) from public, anon, authenticated;
+
+-- ---------- Portal de empleos (público) ----------
+
+create or replace function public.mide_vacancy_public(v mide_vacancies) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'id', v.id, 'title', v.title, 'area', v.area, 'location', v.location, 'modality', v.modality,
+    'contract', v.contract, 'salary', v.salary, 'description', v.description, 'functions', v.functions,
+    'education', v.education, 'education_level', v.education_level, 'experience_years', v.experience_years,
+    'competencies', v.competencies, 'skills', v.skills, 'extra', v.extra, 'closes_at', v.closes_at,
+    'created_at', v.created_at,
+    'evaluations', (select count(*) from mide_tests t where t.id = any (v.battery) and not t.archived))
+$$;
+revoke all on function public.mide_vacancy_public(mide_vacancies) from public, anon, authenticated;
+
+create or replace function public.mide_jobs(p_slug text)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare o mide_orgs;
+begin
+  select * into o from mide_orgs where slug = lower(trim(p_slug));
+  if not found then return jsonb_build_object('status', 'no_existe'); end if;
+  return jsonb_build_object('status', 'ok', 'org', o.name, 'slug', o.slug, 'jobs', coalesce((
+    select jsonb_agg(mide_vacancy_public(v) order by v.created_at desc) from mide_vacancies v
+     where v.org_id = o.id and v.status = 'publicada' and (v.closes_at is null or v.closes_at > now())), '[]'::jsonb));
+end $$;
+
+create or replace function public.mide_job(p_id uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare v mide_vacancies; o mide_orgs;
+begin
+  select * into v from mide_vacancies where id = p_id;
+  if not found or v.status <> 'publicada' then return jsonb_build_object('status', 'no_existe'); end if;
+  select * into o from mide_orgs where id = v.org_id;
+  if v.closes_at is not null and v.closes_at < now() then
+    return jsonb_build_object('status', 'cerrada', 'org', o.name, 'slug', o.slug);
+  end if;
+  return jsonb_build_object('status', 'ok', 'org', o.name, 'slug', o.slug, 'org_id', o.id, 'job', mide_vacancy_public(v));
+end $$;
+
+-- Postularme: guarda el expediente, crea la postulación y asigna la batería de pruebas.
+create or replace function public.mide_apply(p_vacancy uuid, p_profile jsonb, p_cv_path text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v mide_vacancies; mail text; who text; phone text; cand uuid; app mide_applications;
+  tid uuid; n integer := 0; cv text; fresh boolean := false;
+begin
+  select * into v from mide_vacancies where id = p_vacancy;
+  if not found or v.status <> 'publicada' or (v.closes_at is not null and v.closes_at < now()) then
+    raise exception 'vacante_cerrada';
+  end if;
+  if p_profile is null or jsonb_typeof(p_profile) <> 'object' or length(p_profile::text) > 100000 then
+    raise exception 'datos_invalidos';
+  end if;
+  if coalesce((p_profile ->> 'consent')::boolean, false) is not true then raise exception 'falta_consentimiento'; end if;
+  mail := lower(trim(coalesce(p_profile ->> 'email', '')));
+  who := left(trim(coalesce(p_profile ->> 'full_name', '')), 160);
+  phone := left(trim(coalesce(p_profile ->> 'phone', '')), 40);
+  if mail !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then raise exception 'correo_invalido'; end if;
+  if length(who) < 3 then raise exception 'falta_nombre'; end if;
+  p_profile := p_profile || jsonb_build_object('email', mail, 'full_name', who, 'phone', phone);
+  -- El CV solo puede estar en la carpeta de esta empresa.
+  cv := case when p_cv_path like v.org_id::text || '/%' and p_cv_path !~ '\.\.' then p_cv_path end;
+
+  insert into mide_candidates (org_id, email, full_name, phone, profile, cv_path, consent_at, consent_version)
+    values (v.org_id, mail, who, phone, p_profile, cv, now(), p_profile ->> 'consent_version')
+    on conflict (org_id, email) do update set
+      full_name = excluded.full_name, phone = excluded.phone, profile = excluded.profile,
+      cv_path = coalesce(excluded.cv_path, mide_candidates.cv_path),
+      consent_at = excluded.consent_at, consent_version = excluded.consent_version, updated_at = now()
+    returning id into cand;
+
+  insert into mide_applications (org_id, vacancy_id, candidate_id, profile, cv_path)
+    values (v.org_id, v.id, cand, p_profile, cv)
+    on conflict (vacancy_id, candidate_id) do nothing
+    returning * into app;
+  if app.id is null then
+    -- Ya había postulado a esta vacante: no se repiten las pruebas.
+    select * into app from mide_applications where vacancy_id = v.id and candidate_id = cand;
+  else
+    fresh := true;
+    foreach tid in array v.battery loop
+      if exists (select 1 from mide_tests where id = tid and org_id = v.org_id and not archived) then
+        insert into mide_invitations (org_id, test_id, person_name, person_email, person_phone, grp, application_id, expires_at)
+          values (v.org_id, tid, who, mail, nullif(phone, ''), v.title, app.id, now() + make_interval(days => v.eval_days));
+        n := n + 1;
+      end if;
+    end loop;
+    if n > 0 then update mide_applications set status = 'en_evaluacion' where id = app.id; end if;
+  end if;
+  return jsonb_build_object('portal', app.portal_token, 'new', fresh, 'evaluations', n);
+end $$;
+
+-- Portal del candidato: estado y pruebas pendientes, con su link secreto.
+create or replace function public.mide_portal(p_token text)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare a mide_applications; v mide_vacancies; o mide_orgs;
+begin
+  select * into a from mide_applications where portal_token = p_token;
+  if not found then return jsonb_build_object('status', 'no_existe'); end if;
+  select * into v from mide_vacancies where id = a.vacancy_id;
+  select * into o from mide_orgs where id = a.org_id;
+  return jsonb_build_object(
+    'status', 'ok', 'org', o.name, 'slug', o.slug, 'org_id', o.id,
+    'vacancy', jsonb_build_object('id', v.id, 'title', v.title),
+    -- El candidato ve un estado general (no los internos del equipo).
+    'stage', case a.status
+      when 'postulado' then 'recibida' when 'en_evaluacion' then 'evaluaciones'
+      when 'contratado' then 'seleccionado' when 'descartado' then 'finalizado' else 'revision' end,
+    'applied_at', a.created_at,
+    'profile', a.profile,
+    'has_cv', a.cv_path is not null,
+    'tests', coalesce((
+      select jsonb_agg(jsonb_build_object('token', i.token, 'title', t.title, 'status',
+               case when i.expires_at < now() and i.status in ('pendiente', 'en_curso') then 'vencida' else i.status end,
+               'expires_at', i.expires_at, 'minutes', t.settings -> 'timeLimitMin', 'questions', jsonb_array_length(t.questions))
+             order by i.created_at)
+        from mide_invitations i join mide_tests t on t.id = i.test_id where i.application_id = a.id), '[]'::jsonb));
+end $$;
+
+-- El candidato actualiza su CV desde el portal.
+create or replace function public.mide_portal_update(p_token text, p_profile jsonb, p_cv_path text default null)
+returns void language plpgsql security definer set search_path = public as $$
+declare a mide_applications; cv text; who text;
+begin
+  select * into a from mide_applications where portal_token = p_token for update;
+  if not found then raise exception 'no_existe'; end if;
+  if p_profile is null or jsonb_typeof(p_profile) <> 'object' or length(p_profile::text) > 100000 then
+    raise exception 'datos_invalidos';
+  end if;
+  who := left(trim(coalesce(p_profile ->> 'full_name', '')), 160);
+  if length(who) < 3 then raise exception 'falta_nombre'; end if;
+  cv := case when p_cv_path like a.org_id::text || '/%' and p_cv_path !~ '\.\.' then p_cv_path end;
+  -- El correo no se cambia desde aquí (identifica al candidato).
+  p_profile := p_profile || jsonb_build_object('email', a.profile ->> 'email', 'consent', true,
+                                               'consent_version', a.profile ->> 'consent_version');
+  update mide_applications set profile = p_profile, cv_path = coalesce(cv, cv_path), updated_at = now() where id = a.id;
+  update mide_candidates set full_name = who, phone = left(trim(coalesce(p_profile ->> 'phone', '')), 40),
+    profile = p_profile, cv_path = coalesce(cv, cv_path), updated_at = now() where id = a.candidate_id;
+  insert into mide_app_events (org_id, application_id, kind) values (a.org_id, a.id, 'actualizo_cv');
+end $$;
+
+-- Derecho de eliminación (LOPDP): el candidato borra sus datos de esta empresa.
+create or replace function public.mide_portal_delete(p_token text)
+returns void language plpgsql security definer set search_path = public as $$
+declare a mide_applications;
+begin
+  select * into a from mide_applications where portal_token = p_token;
+  if not found then raise exception 'no_existe'; end if;
+  delete from mide_candidates where id = a.candidate_id;  -- borra en cascada postulaciones, pruebas y respuestas
+end $$;
+
+grant execute on function public.mide_jobs(text) to anon, authenticated;
+grant execute on function public.mide_job(uuid) to anon, authenticated;
+grant execute on function public.mide_apply(uuid, jsonb, text) to anon, authenticated;
+grant execute on function public.mide_portal(text) to anon, authenticated;
+grant execute on function public.mide_portal_update(text, jsonb, text) to anon, authenticated;
+grant execute on function public.mide_portal_delete(text) to anon, authenticated;
+
+-- Al crear una empresa, su dirección del portal sale del nombre.
+create or replace function public.mide_create_org(p_name text, p_display text)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare new_id uuid;
+begin
+  if auth.uid() is null then raise exception 'sin_sesion'; end if;
+  insert into mide_orgs (name, slug)
+    values (trim(p_name), left(coalesce(nullif(mide_slugify(p_name), ''), 'empresa'), 40) || '-' || substr(encode(gen_random_bytes(3), 'hex'), 1, 4))
+    returning id into new_id;
+  insert into mide_members (org_id, user_id, role, display_name, email)
+    values (new_id, auth.uid(), 'admin', trim(coalesce(p_display, '')), auth.jwt() ->> 'email');
+  return new_id;
+end $$;
+
+-- ---------- Archivos de CV (Supabase Storage) ----------
+-- Carpeta = id de la empresa. Cualquiera puede subir un CV a una empresa con vacantes
+-- publicadas (PDF o Word, máx. 5 MB); solo el equipo de esa empresa puede verlos.
+create or replace function public.mide_accepts_cv(folder text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from mide_vacancies where org_id::text = folder and status = 'publicada')
+$$;
+grant execute on function public.mide_accepts_cv(text) to anon, authenticated;
+
+do $$
+begin
+  if exists (select 1 from information_schema.schemata where schema_name = 'storage') then
+    insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+      values ('mide-cv', 'mide-cv', false, 5242880, array['application/pdf', 'application/msword',
+              'application/vnd.openxmlformats-officedocument.wordprocessingml.document'])
+      on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit,
+        allowed_mime_types = excluded.allowed_mime_types;
+    execute 'drop policy if exists mide_cv_upload on storage.objects';
+    execute $p$create policy mide_cv_upload on storage.objects for insert to anon, authenticated
+      with check (bucket_id = 'mide-cv' and public.mide_accepts_cv((storage.foldername(name))[1]))$p$;
+    execute 'drop policy if exists mide_cv_read on storage.objects';
+    execute $p$create policy mide_cv_read on storage.objects for select to authenticated
+      using (bucket_id = 'mide-cv' and exists (select 1 from public.mide_members m
+        where m.user_id = auth.uid() and m.org_id::text = (storage.foldername(name))[1]))$p$;
+    execute 'drop policy if exists mide_cv_delete on storage.objects';
+    execute $p$create policy mide_cv_delete on storage.objects for delete to authenticated
+      using (bucket_id = 'mide-cv' and exists (select 1 from public.mide_members m
+        where m.user_id = auth.uid() and m.org_id::text = (storage.foldername(name))[1]))$p$;
+  end if;
+end $$;
+
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (select 1 from pg_publication_tables
+                     where pubname = 'supabase_realtime' and tablename = 'mide_applications') then
+    alter publication supabase_realtime add table public.mide_applications;
   end if;
 end $$;

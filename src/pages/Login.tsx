@@ -32,8 +32,9 @@ export default function Login() {
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
           <Logo className="mx-auto size-14" />
-          <h1 className="mt-4 text-3xl font-extrabold tracking-tight">Mide</h1>
-          <p className="mt-1 text-black/60">Pruebas, evaluaciones y encuestas que se califican solas.</p>
+          <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-brand">TALENT ASSESS</h1>
+          <p className="mt-1 text-xs font-semibold tracking-widest text-accent uppercase">Recruitment · Assessment · Analytics</p>
+          <p className="mt-3 text-black/60">Reclutamiento, selección y evaluación de talento en un solo lugar.</p>
         </div>
         <form onSubmit={submit} className="space-y-4 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-black/5">
           <h2 className="text-lg font-bold">{mode === 'entrar' ? 'Entrar' : 'Crear cuenta'}</h2>

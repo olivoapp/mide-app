@@ -31,3 +31,9 @@ export function ago(iso: string, now = Date.now()): string {
   if (d < 30) return `hace ${d} días`
   return fmtDate(iso)
 }
+
+/** "1 año", "7,9 años", "sin experiencia". */
+export const fmtYears = (y: number) => (y <= 0 ? 'sin experiencia' : `${fmtNum(y)} ${y === 1 ? 'año' : 'años'}`)
+
+/** "1 prueba", "3 pruebas". */
+export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`

@@ -3,13 +3,14 @@
 
 @theme {
   --font-sans: 'Manrope Variable', ui-sans-serif, system-ui, sans-serif;
-  --color-brand: #1d4e5f;
-  --color-brand-dark: #133845;
-  --color-brand-soft: #e3eef0;
-  --color-accent: #e0a526;
-  --color-accent-soft: #fbf1d9;
-  --color-ink: #14181b;
-  --color-paper: #f5f6f4;
+  /* Paleta Olivo: verde oliva, borgoña, negro y crema. */
+  --color-brand: #56652a;
+  --color-brand-dark: #424e1f;
+  --color-brand-soft: #eef0e3;
+  --color-accent: #7a1f2e;
+  --color-accent-soft: #f6e8ea;
+  --color-ink: #151513;
+  --color-paper: #f6f5f1;
 }
 
 html,

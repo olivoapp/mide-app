@@ -93,7 +93,7 @@ export function Select({ label, className, children, ...p }: SelectHTMLAttribute
 export function Check({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
   return (
     <label className="flex cursor-pointer items-start gap-3 py-1">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-[#1d4e5f]" />
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-[#56652a]" />
       <span className="text-sm">{children}</span>
     </label>
   )
@@ -234,10 +234,10 @@ export function Toaster() {
 export function Logo({ className = 'size-8' }: { className?: string }) {
   return (
     <svg viewBox="0 0 64 64" className={className} aria-hidden>
-      <rect width="64" height="64" rx="16" fill="#1d4e5f" />
-      <rect x="14" y="36" width="8" height="14" rx="2" fill="#f5f6f4" />
-      <rect x="28" y="26" width="8" height="24" rx="2" fill="#f5f6f4" />
-      <rect x="42" y="14" width="8" height="36" rx="2" fill="#e0a526" />
+      <rect width="64" height="64" rx="16" fill="#56652a" />
+      <path d="M14 18h22M25 18v28" stroke="#f6f5f1" strokeWidth={6} strokeLinecap="round" />
+      <path d="M34 46l8-28 8 28M37.5 37h9" stroke="#f6f5f1" strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <circle cx="51" cy="13" r="5" fill="#7a1f2e" />
     </svg>
   )
 }

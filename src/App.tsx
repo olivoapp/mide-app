@@ -8,17 +8,26 @@ import Shell from './components/Shell'
 import Login from './pages/Login'
 import Welcome from './pages/Welcome'
 import Respond from './pages/Respond'
+import Jobs from './pages/Jobs'
+import JobPage from './pages/JobPage'
+import Portal from './pages/Portal'
 import { useRoute } from './router'
 
 const ORG_KEY = 'mide-org'
 
 export default function App() {
   const route = useRoute()
-  // Quien responde una prueba no necesita cuenta.
-  if (route.parts[0] === 'r' && route.parts[1])
+  // Páginas públicas (sin cuenta): responder una prueba, portal de empleos y portal del candidato.
+  const [p0, p1, p2] = route.parts
+  let pub: React.ReactNode = null
+  if (p0 === 'r' && p1) pub = <Respond token={p1} portal={route.query.get('portal')} />
+  else if (p0 === 'empleos' && p1) pub = <Jobs slug={p1} />
+  else if (p0 === 'empleo' && p1) pub = <JobPage key={p1} id={p1} applying={p2 === 'postular'} />
+  else if (p0 === 'portal' && p1) pub = <Portal token={p1} />
+  if (pub)
     return (
       <>
-        <Respond token={route.parts[1]} />
+        {pub}
         <Toaster />
       </>
     )

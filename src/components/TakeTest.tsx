@@ -10,6 +10,8 @@ export interface TakeProps {
   /** Clave para guardar el avance en este navegador (y semilla para mezclar). */
   storageKey: string
   preview?: boolean
+  /** Botón para volver (por ejemplo, al portal del candidato). */
+  backHref?: string
   onStart: () => Promise<string | null>
   onSubmit: (answers: Record<string, AnswerValue>, extra: { name?: string; email?: string; started?: string }) => Promise<{ score: number | null }>
 }
@@ -30,7 +32,7 @@ function load(key: string): Saved {
   }
 }
 
-export default function TakeTest({ data, storageKey, preview, onStart, onSubmit }: TakeProps) {
+export default function TakeTest({ data, storageKey, preview, backHref, onStart, onSubmit }: TakeProps) {
   const t = data.test
   const s = t.settings
   const anon = !!s.anonymous
@@ -152,6 +154,11 @@ export default function TakeTest({ data, storageKey, preview, onStart, onSubmit 
               <div className="text-sm text-brand">Tu puntaje</div>
               <div className="text-4xl font-extrabold text-brand">{Math.round(score)}<span className="text-lg font-bold"> / 100</span></div>
             </div>
+          )}
+          {backHref && (
+            <a href={backHref} className="mt-6 inline-block rounded-xl bg-brand px-6 py-3 font-semibold text-white">
+              Volver a mi portal
+            </a>
           )}
         </Card>
       </Shell>

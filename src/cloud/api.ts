@@ -1,5 +1,6 @@
 import type { RealtimeChannel, Session } from '@supabase/supabase-js'
-import type { AnswerValue, Invitation, Member, Org, PublicTest, ResponseRow, Test } from '../lib/types'
+import type { AnswerValue, AppEvent, Application, Candidate, Invitation, Member, Org, PortalData, PublicJob, PublicTest, ResponseRow, Test, Vacancy } from '../lib/types'
+import type { Profile } from '../lib/profile'
 import { supabase } from './client'
 
 const sb = () => supabase()
@@ -49,7 +50,7 @@ export async function myMemberships(userId: string): Promise<Membership[]> {
   const rows = ok(
     await sb()
       .from('mide_members')
-      .select('role, display_name, mide_orgs(id, name, invite_code)')
+      .select('role, display_name, mide_orgs(id, name, invite_code, slug)')
       .eq('user_id', userId)
       .order('joined_at'),
   ) as unknown as { role: Member['role']; display_name: string; mide_orgs: Org }[]
@@ -198,4 +199,129 @@ export async function submitInvitation(
       p_started: extra.started ?? null,
     }),
   ) as { ok: boolean; score: number | null }
+}
+
+// ---------- Vacantes ----------
+
+export async function listVacancies(orgId: string): Promise<Vacancy[]> {
+  return ok(await sb().from('mide_vacancies').select('*').eq('org_id', orgId).order('created_at', { ascending: false })) as Vacancy[]
+}
+
+export async function getVacancy(id: string): Promise<Vacancy | null> {
+  return ok(await sb().from('mide_vacancies').select('*').eq('id', id).maybeSingle()) as Vacancy | null
+}
+
+export type VacancyDraft = Omit<Vacancy, 'id' | 'org_id' | 'created_at' | 'updated_at'>
+
+export async function createVacancy(orgId: string, draft: VacancyDraft): Promise<Vacancy> {
+  return ok(await sb().from('mide_vacancies').insert({ ...draft, org_id: orgId }).select().single()) as Vacancy
+}
+
+export async function updateVacancy(id: string, patch: Partial<VacancyDraft>): Promise<Vacancy> {
+  return ok(await sb().from('mide_vacancies').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id).select().single()) as Vacancy
+}
+
+export async function deleteVacancy(id: string) {
+  ok(await sb().from('mide_vacancies').delete().eq('id', id))
+}
+
+// ---------- Postulaciones y candidatos ----------
+
+export async function listApplications(orgId: string, filter: { vacancyId?: string; candidateId?: string } = {}): Promise<Application[]> {
+  let q = sb().from('mide_applications').select('*').eq('org_id', orgId)
+  if (filter.vacancyId) q = q.eq('vacancy_id', filter.vacancyId)
+  if (filter.candidateId) q = q.eq('candidate_id', filter.candidateId)
+  return ok(await q.order('created_at', { ascending: false }).limit(5000)) as Application[]
+}
+
+export async function getApplication(id: string): Promise<Application | null> {
+  return ok(await sb().from('mide_applications').select('*').eq('id', id).maybeSingle()) as Application | null
+}
+
+export async function updateApplication(id: string, patch: Partial<Pick<Application, 'status' | 'notes' | 'rating'>>): Promise<void> {
+  ok(await sb().from('mide_applications').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id))
+}
+
+export async function deleteApplication(id: string) {
+  ok(await sb().from('mide_applications').delete().eq('id', id))
+}
+
+export async function listEvents(applicationId: string): Promise<AppEvent[]> {
+  return ok(await sb().from('mide_app_events').select('*').eq('application_id', applicationId).order('id', { ascending: false })) as AppEvent[]
+}
+
+export async function addNote(orgId: string, applicationId: string, userId: string, text: string) {
+  ok(await sb().from('mide_app_events').insert({ org_id: orgId, application_id: applicationId, kind: 'nota', detail: text.trim(), actor: userId }))
+}
+
+export async function listCandidates(orgId: string): Promise<Candidate[]> {
+  return ok(await sb().from('mide_candidates').select('*').eq('org_id', orgId).order('updated_at', { ascending: false }).limit(5000)) as Candidate[]
+}
+
+export async function getCandidate(id: string): Promise<Candidate | null> {
+  return ok(await sb().from('mide_candidates').select('*').eq('id', id).maybeSingle()) as Candidate | null
+}
+
+export async function deleteCandidate(c: Pick<Candidate, 'id' | 'cv_path'>) {
+  ok(await sb().from('mide_candidates').delete().eq('id', c.id))
+  if (c.cv_path) await sb().storage.from(CV_BUCKET).remove([c.cv_path])
+}
+
+/** Invitaciones (pruebas) de varias postulaciones. */
+export async function listAppInvitations(orgId: string, applicationIds?: string[]): Promise<Invitation[]> {
+  let q = sb().from('mide_invitations').select('*').eq('org_id', orgId).not('application_id', 'is', null)
+  if (applicationIds) q = q.in('application_id', applicationIds.length ? applicationIds : ['00000000-0000-0000-0000-000000000000'])
+  return ok(await q.limit(10000)) as Invitation[]
+}
+
+export async function listResponsesFor(orgId: string, invitationIds: string[]): Promise<ResponseRow[]> {
+  if (!invitationIds.length) return []
+  const out: ResponseRow[] = []
+  for (let i = 0; i < invitationIds.length; i += 200)
+    out.push(...((ok(await sb().from('mide_responses').select('*').eq('org_id', orgId).in('invitation_id', invitationIds.slice(i, i + 200)))) as ResponseRow[]))
+  return out
+}
+
+// ---------- Hojas de vida (archivos) ----------
+
+export const CV_BUCKET = 'mide-cv'
+
+/** Sube el CV del candidato a la carpeta de la empresa. Devuelve la ruta. */
+export async function uploadCv(orgId: string, file: File): Promise<string> {
+  const ext = (file.name.split('.').pop() ?? 'pdf').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'pdf'
+  const path = `${orgId}/${crypto.randomUUID()}.${ext}`
+  ok(await sb().storage.from(CV_BUCKET).upload(path, file, { contentType: file.type || 'application/pdf', upsert: false }))
+  return path
+}
+
+/** Link temporal (10 minutos) para abrir un CV. */
+export async function cvUrl(path: string): Promise<string> {
+  const r = ok(await sb().storage.from(CV_BUCKET).createSignedUrl(path, 600))
+  return r.signedUrl
+}
+
+// ---------- Portal de empleos y del candidato (sin cuenta) ----------
+
+export async function getJobs(slug: string): Promise<{ status: string; org?: string; slug?: string; jobs?: PublicJob[] }> {
+  return ok(await sb().rpc('mide_jobs', { p_slug: slug })) as { status: string; org?: string; slug?: string; jobs?: PublicJob[] }
+}
+
+export async function getJob(id: string): Promise<{ status: string; org?: string; slug?: string; org_id?: string; job?: PublicJob }> {
+  return ok(await sb().rpc('mide_job', { p_id: id })) as { status: string; org?: string; slug?: string; org_id?: string; job?: PublicJob }
+}
+
+export async function apply(vacancyId: string, profile: Profile, cvPath: string | null): Promise<{ portal: string; new: boolean; evaluations: number }> {
+  return ok(await sb().rpc('mide_apply', { p_vacancy: vacancyId, p_profile: profile, p_cv_path: cvPath })) as { portal: string; new: boolean; evaluations: number }
+}
+
+export async function getPortal(token: string): Promise<PortalData> {
+  return ok(await sb().rpc('mide_portal', { p_token: token })) as PortalData
+}
+
+export async function updatePortal(token: string, profile: Profile, cvPath: string | null) {
+  ok(await sb().rpc('mide_portal_update', { p_token: token, p_profile: profile, p_cv_path: cvPath }))
+}
+
+export async function deletePortal(token: string) {
+  ok(await sb().rpc('mide_portal_delete', { p_token: token }))
 }

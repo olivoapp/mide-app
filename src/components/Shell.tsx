@@ -10,9 +10,16 @@ import TestPage from '../pages/TestPage'
 import ResponseDetail from '../pages/ResponseDetail'
 import Team from '../pages/Team'
 import Preview from '../pages/Preview'
+import Vacancies from '../pages/Vacancies'
+import VacancyPage from '../pages/VacancyPage'
+import ApplicationPage from '../pages/ApplicationPage'
+import Candidates from '../pages/Candidates'
+import CandidatePage from '../pages/CandidatePage'
 
 const NAV = [
   { id: '', label: 'Inicio', icon: 'M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z' },
+  { id: 'vacantes', label: 'Vacantes', icon: 'M9 6V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1m-11 0h16a1 1 0 0 1 1 1v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a1 1 0 0 1 1-1zm-1 6h18' },
+  { id: 'candidatos', label: 'Candidatos', icon: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z' },
   { id: 'pruebas', label: 'Pruebas', icon: 'M9 4h6m-7 3h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm1 5h6m-6 4h4' },
   { id: 'equipo', label: 'Equipo', icon: 'M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm13 9v-1a4 4 0 0 0-3-3.9M16 4.1a3 3 0 0 1 0 5.8' },
 ]
@@ -29,7 +36,14 @@ export default function Shell() {
   const { membership } = useApp()
   const route = useRoute()
   const [p0, p1, p2] = route.parts
-  const section = p0 === 'prueba' || p0 === 'respuesta' || p0 === 'vista' ? 'pruebas' : (p0 ?? '')
+  const section =
+    p0 === 'prueba' || p0 === 'respuesta' || p0 === 'vista'
+      ? 'pruebas'
+      : p0 === 'vacante' || p0 === 'postulacion'
+        ? 'vacantes'
+        : p0 === 'candidato'
+          ? 'candidatos'
+          : (p0 ?? '')
 
   // Aviso en vivo cuando alguien termina.
   useEffect(
@@ -47,6 +61,11 @@ export default function Shell() {
   else if (p0 === 'respuesta' && p1) page = <ResponseDetail id={p1} />
   else if (p0 === 'vista' && p1) page = <Preview id={p1} />
   else if (p0 === 'equipo') page = <Team />
+  else if (p0 === 'vacantes') page = <Vacancies />
+  else if (p0 === 'vacante' && p1) page = <VacancyPage id={p1} tab={p2} />
+  else if (p0 === 'postulacion' && p1) page = <ApplicationPage id={p1} />
+  else if (p0 === 'candidatos') page = <Candidates />
+  else if (p0 === 'candidato' && p1) page = <CandidatePage id={p1} />
   else page = <Home />
 
   return (
@@ -54,7 +73,10 @@ export default function Shell() {
       <aside className="no-print sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-black/5 bg-white p-4 lg:flex">
         <a href={href('/')} className="mb-6 flex items-center gap-2 px-2">
           <Logo />
-          <span className="text-xl font-extrabold">Mide</span>
+          <span className="leading-tight">
+            <span className="block text-base font-extrabold tracking-tight text-brand">TALENT ASSESS</span>
+            <span className="block text-[10px] font-semibold tracking-widest text-accent uppercase">Talent analytics</span>
+          </span>
         </a>
         <nav className="space-y-1">
           {NAV.map((n) => (

@@ -183,7 +183,7 @@ export default function Editor({ test, part, responsesCount, onSaved }: { test: 
               <Button variant="ghost" className="text-white hover:bg-white/10" onClick={() => (setDraft(pick(test)), setError(''))}>
                 Descartar
               </Button>
-              <Button className="bg-accent text-ink hover:bg-accent/90" busy={busy} onClick={save}>
+              <Button className="bg-accent text-white hover:bg-accent/90" busy={busy} onClick={save}>
                 Guardar
               </Button>
             </div>

@@ -33,7 +33,7 @@ export default function Welcome({ defaultName, onDone }: { defaultName: string; 
       <div className="mb-8 flex items-center gap-3">
         <Logo className="size-10" />
         <div>
-          <h1 className="text-2xl font-extrabold">¡Bienvenido a Mide!</h1>
+          <h1 className="text-2xl font-extrabold">¡Bienvenido a TALENT ASSESS!</h1>
           <p className="text-black/60">Primero, dinos dónde trabajas.</p>
         </div>
       </div>
@@ -41,7 +41,7 @@ export default function Welcome({ defaultName, onDone }: { defaultName: string; 
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
         <Card>
           <h2 className="font-bold">Crear mi empresa</h2>
-          <p className="mt-1 mb-4 text-sm text-black/60">Si eres el primero de tu empresa en usar Mide.</p>
+          <p className="mt-1 mb-4 text-sm text-black/60">Si eres el primero de tu empresa en usar la plataforma.</p>
           <Input placeholder="Nombre de la empresa" value={org} onChange={(e) => setOrg(e.target.value)} />
           <Button className="mt-3 w-full" busy={busy === 'crear'} onClick={() => run('crear')}>
             Crear

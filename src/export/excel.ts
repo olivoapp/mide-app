@@ -6,7 +6,7 @@ import { DEFAULT_SCALE, KIND_LABEL, type ResponseRow, type Test } from '../lib/t
 export async function exportExcel(test: Test, responses: ResponseRow[], org: string) {
   const { default: ExcelJS } = await import('exceljs')
   const wb = new ExcelJS.Workbook()
-  wb.creator = 'Mide'
+  wb.creator = 'TALENT ASSESS'
   const dims = dimensionsOf(test.questions)
   const scale = test.settings.scaleLabels?.length === 5 ? test.settings.scaleLabels : DEFAULT_SCALE
   const anon = !!test.settings.anonymous
@@ -117,7 +117,7 @@ export async function exportExcel(test: Test, responses: ResponseRow[], org: str
   const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
-  a.download = `${test.title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Mide'} - resultados.xlsx`
+  a.download = `${test.title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'TALENT ASSESS'} - resultados.xlsx`
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 2000)
 }

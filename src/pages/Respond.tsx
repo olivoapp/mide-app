@@ -13,7 +13,7 @@ const CLOSED: Record<string, string> = {
 }
 
 /** Página pública: quien recibe el link responde aquí, sin cuenta. */
-export default function Respond({ token }: { token: string }) {
+export default function Respond({ token, portal }: { token: string; portal?: string | null }) {
   const [data, setData] = useState<PublicTest | null>(null)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -29,7 +29,7 @@ export default function Respond({ token }: { token: string }) {
   }, [token, attempt])
 
   useEffect(() => {
-    if (data?.test) document.title = `${data.test.title} · ${data.org ?? 'Mide'}`
+    if (data?.test) document.title = `${data.test.title} · ${data.org ?? 'TALENT ASSESS'}`
   }, [data])
 
   if (error)
@@ -42,11 +42,12 @@ export default function Respond({ token }: { token: string }) {
       </Message>
     )
   if (!data) return <Spinner />
-  if (!data.test || CLOSED[data.status]) return <Message title={data.org ?? 'Mide'}>{CLOSED[data.status] ?? CLOSED.cerrada}</Message>
+  if (!data.test || CLOSED[data.status]) return <Message title={data.org ?? 'TALENT ASSESS'}>{CLOSED[data.status] ?? CLOSED.cerrada}</Message>
 
   return (
     <TakeTest
       data={data as Required<Pick<PublicTest, 'test'>> & PublicTest}
+      backHref={portal ? `#/portal/${portal}` : undefined}
       storageKey={`mide-r-${token}`}
       onStart={async () => {
         try {

@@ -1,3 +1,6 @@
+import type { Profile } from './profile'
+import type { AppStatus, VacancyStatus } from './recruit'
+
 /** Tipos de prueba. */
 export type Kind = 'seleccion' | 'desempeno' | 'conocimiento' | 'encuesta'
 
@@ -83,6 +86,7 @@ export interface Invitation {
   test_id: string
   token: string
   multi: boolean
+  application_id?: string | null
   person_name: string
   person_email: string | null
   person_phone: string | null
@@ -135,6 +139,7 @@ export interface Org {
   id: string
   name: string
   invite_code: string
+  slug: string
 }
 
 export interface Member {
@@ -173,4 +178,88 @@ export interface PublicTest {
     settings: TestSettings
     questions: Question[]
   }
+}
+
+// ---------- Reclutamiento ----------
+
+
+export interface Vacancy {
+  id: string
+  org_id: string
+  title: string
+  area: string
+  location: string
+  modality: string
+  contract: string
+  salary: string
+  description: string
+  functions: string
+  education: string
+  education_level: string
+  experience_years: number
+  competencies: string[]
+  skills: string[]
+  extra: string
+  battery: string[]
+  eval_days: number
+  status: VacancyStatus
+  closes_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface Candidate {
+  id: string
+  org_id: string
+  email: string
+  full_name: string
+  phone: string
+  profile: Profile
+  cv_path: string | null
+  consent_at: string | null
+  consent_version: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface Application {
+  id: string
+  org_id: string
+  vacancy_id: string
+  candidate_id: string
+  portal_token: string
+  status: AppStatus
+  profile: Profile
+  cv_path: string | null
+  notes: string
+  rating: number | null
+  created_at: string
+  updated_at: string
+}
+
+export interface AppEvent {
+  id: number
+  application_id: string
+  kind: string
+  detail: string
+  actor: string | null
+  created_at: string
+}
+
+export type PublicJob = Pick<
+  Vacancy,
+  'id' | 'title' | 'area' | 'location' | 'modality' | 'contract' | 'salary' | 'description' | 'functions' | 'education' | 'education_level' | 'experience_years' | 'competencies' | 'skills' | 'extra' | 'closes_at' | 'created_at'
+> & { evaluations: number }
+
+export interface PortalData {
+  status: 'ok' | 'no_existe'
+  org?: string
+  slug?: string
+  org_id?: string
+  vacancy?: { id: string; title: string }
+  stage?: string
+  applied_at?: string
+  profile?: Profile
+  has_cv?: boolean
+  tests?: { token: string; title: string; status: string; expires_at: string | null; minutes: number | null; questions: number }[]
 }

@@ -1,19 +1,28 @@
-# Mide: contexto para continuar
+# TALENT ASSESS: contexto para continuar
 
-Lee esto antes de tocar el código.
+Lee esto antes de tocar el código. Antes se llamaba "Mide"; el nombre interno `mide_*` (tablas, funciones, `storageKey 'mide-auth'`, bucket `mide-cv`) **no se cambia**.
 
-- Dueño: Daniel (GitHub `olivoapp`), de Ecuador. Responde **siempre en español**, simple y directo; no es programador. Hacer commit y push a `main` está bien (GitHub Actions despliega). No crear PR salvo que lo pida.
-- Qué es: app web de evaluaciones para el trabajo (parecida a Evaluar.com): selección de personal, desempeño 360°, exámenes y encuestas. Se envían por link, se responden sin cuenta y se califican solas. Ver README.
-- Estructura: `src/lib/` lógica pura con pruebas (`*.test.ts`), `src/cloud/api.ts` todas las llamadas a Supabase, `src/pages/` y `src/components/` pantallas, `src/export/excel.ts` Excel (exceljs cargado solo al exportar). Rutas por hash (`src/router.ts`): `#/r/<token>` es la página pública para responder; el resto pide sesión.
-- Base de datos: `supabase/schema.sql` (tablas `mide_*`, RLS, y funciones `mide_open`, `mide_start`, `mide_submit`, `mide_score`, `mide_rescore`, `mide_create_org`, `mide_join_org`). **La calificación se hace en la base de datos**; las respuestas correctas nunca se mandan a quien responde (`mide_public_questions`). Si cambias el SQL, corre `npm run test:db` (Postgres local con `supabase/tests/`) y recuérdale a Daniel que lo vuelva a ejecutar en Supabase (SQL Editor).
-- Supabase: por ahora el mismo proyecto de Olivo (`kqiuezpsagqsnyldpabh`); URL y clave publishable en `src/cloud/client.ts` (públicas). Nunca pedir ni usar la `service_role`.
-- Plantillas en `src/lib/templates.ts`: solo contenido libre (IPIP es dominio público; las de razonamiento son propias). No copiar pruebas comerciales.
+- Dueño: Daniel (GitHub `olivoapp`), de Ecuador. Responde **siempre en español**, simple y directo; no es programador. Commit y push a `main` está bien (GitHub Actions despliega). No crear PR salvo que lo pida. **No nombrar a su empresa** en la app ni en el repo: en ejemplos usar "Mi Empresa".
+- Qué es: SaaS de reclutamiento y evaluación (vacantes, postulación, portal del candidato, banco de candidatos) más evaluaciones (selección, desempeño 360°, exámenes, encuestas) que se califican solas. Ver README.
+- Colores: paleta de Olivo (verde oliva `#56652a`, borgoña `#7a1f2e`, negro `#151513`, crema `#f6f5f1`) en `src/index.css`.
+- Estructura: `src/lib/` lógica pura con pruebas (`*.test.ts`), `src/cloud/api.ts` todas las llamadas a Supabase, `src/pages/` y `src/components/`. Rutas por hash (`src/router.ts`). Públicas (sin sesión): `#/r/<token>` responder, `#/empleos/<slug>` portal de empleos, `#/empleo/<id>[/postular]`, `#/portal/<token>` portal del candidato. El resto pide sesión.
+- Base de datos: `supabase/schema.sql` (idempotente). RLS con `mide_is_member`/`mide_is_admin`; lo público va por funciones `security definer` (`mide_open`, `mide_start`, `mide_submit`, `mide_jobs`, `mide_job`, `mide_apply`, `mide_portal`, `mide_portal_update`, `mide_portal_delete`). **La calificación se hace en la base** (`mide_score`); las respuestas correctas nunca salen (`mide_public_questions`). Si cambias el SQL: `npm run test:db` (Postgres local, `supabase/tests/`) y recuérdale a Daniel ejecutarlo de nuevo en Supabase.
+- Supabase: mismo proyecto de Olivo (`kqiuezpsagqsnyldpabh`); URL y clave publishable en `src/cloud/client.ts` (públicas). Nunca pedir ni usar la `service_role`.
+- Reglas del producto: no copiar pruebas protegidas ni presentar las propias como certificadas; no simular integraciones que no existen; personalidad o integridad nunca descartan solas; datos personales según LOPDP (consentimiento con versión en `src/lib/consent.ts`, el candidato puede borrar sus datos).
 - `npm run check` debe pasar antes de cada push.
-- Nunca guardar contraseñas ni datos personales del usuario en el repo.
+- Nunca guardar contraseñas ni datos personales reales en el repo.
 
-## Pendiente
+## Fases
 
-1. Daniel debe ejecutar `supabase/schema.sql` en Supabase (SQL Editor).
-2. GitHub Pages en repo privado necesita plan de pago: si no se puede, hacer el repo público o publicar en Netlify/Vercel.
-3. Aviso por correo opcional (Edge Function + Resend), pasos en el README.
-4. "Olvidé mi contraseña" no está: por ahora la cambia un administrador desde Supabase (Authentication → Users).
+1. Vacantes y postulación: **hecha**.
+2. Ranking de ajuste al perfil con pesos, comparación de finalistas.
+3. Roles (reclutador, psicólogo, jefe) y reportes comparativos PDF.
+4. Recordatorios y correos automáticos a candidatos (Edge Function + Resend).
+5. IA para leer CV (necesita clave de API) y pruebas con licencia.
+
+## Pendiente de Daniel
+
+1. Ejecutar `supabase/schema.sql` en Supabase (SQL Editor) después de cada cambio del SQL.
+2. Hacer el repo público y en Settings → Pages elegir "GitHub Actions" (el proxy de Claude no puede cambiar ajustes del repo).
+3. Dominio propio: comprarlo; luego agregar `public/CNAME`, el registro DNS y el dominio en Settings → Pages.
+4. "Olvidé mi contraseña" no está: la cambia un administrador desde Supabase.

@@ -40,7 +40,7 @@ export default function Team() {
         <Card className="space-y-4">
           <h2 className="font-bold">Invita a tu equipo</h2>
           <p className="text-sm text-black/60">
-            Tus compañeros de RR. HH. o jefes crean su cuenta en Mide y entran con este código. Verán las mismas pruebas y resultados.
+            Tus compañeros de RR. HH. o jefes crean su cuenta en TALENT ASSESS y entran con este código. Verán las mismas pruebas y resultados.
           </p>
           <div className="flex items-center gap-3">
             <code className="rounded-xl bg-brand-soft px-4 py-2 font-mono text-2xl font-bold tracking-widest text-brand">{org.invite_code}</code>
