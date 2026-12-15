@@ -10,6 +10,28 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      // Si la app no arranca (por ejemplo, un iPhone muy viejo), muestra qué pasó en vez de una pantalla en blanco.
+      (function () {
+        var errs = []
+        function show() {
+          var root = document.getElementById('root')
+          if (!root || root.children.length) return
+          var box = document.getElementById('boot-error') || document.createElement('div')
+          box.id = 'boot-error'
+          box.style.cssText = 'font-family:-apple-system,system-ui,sans-serif;max-width:420px;margin:12vh auto;padding:24px;color:#151513'
+          box.innerHTML = '<h1 style="font-size:22px;margin:0 0 8px">No se pudo abrir la app</h1>' +
+            '<p style="color:#555;margin:0 0 16px">Actualiza tu iPhone (Ajustes, General, Actualización de software) o prueba en otro navegador. Si sigue igual, manda una captura de esta pantalla.</p>' +
+            '<button onclick="location.reload()" style="background:#56652a;color:#fff;border:0;border-radius:12px;padding:12px 18px;font-size:16px;font-weight:600">Volver a intentar</button>' +
+            '<pre style="white-space:pre-wrap;font-size:11px;color:#888;margin-top:20px"></pre>'
+          box.querySelector('pre').textContent = (errs.join('\n') || 'La app no respondió.') + '\n' + navigator.userAgent
+          document.body.appendChild(box)
+        }
+        window.addEventListener('error', function (e) { errs.push(String(e.message || e)); setTimeout(show, 300) })
+        window.addEventListener('unhandledrejection', function (e) { errs.push(String(e.reason && e.reason.message || e.reason)) })
+        setTimeout(show, 8000)
+      })()
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

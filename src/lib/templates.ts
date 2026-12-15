@@ -1,4 +1,5 @@
 import { DEFAULT_SCALE, PERFORMANCE_SCALE, type Kind, type Question, type TestSettings } from './types'
+import { clone } from './questions'
 
 export interface Template {
   key: string
@@ -207,7 +208,7 @@ export function fromTemplate(t: Template): Pick<Template, 'kind' | 'title' | 'de
     kind: t.kind,
     title: t.title,
     description: t.description,
-    questions: structuredClone(t.questions),
-    settings: structuredClone(t.settings),
+    questions: clone(t.questions),
+    settings: clone(t.settings),
   }
 }

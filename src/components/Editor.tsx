@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { rescore, updateTest } from '../cloud/api'
 import { friendlyError } from '../cloud/errors'
-import { blankQuestion, dimensionsOf, isGraded, newId, validateTest } from '../lib/questions'
+import { blankQuestion, clone, dimensionsOf, isGraded, newId, validateTest } from '../lib/questions'
 import { DEFAULT_SCALE, KIND_LABEL, QTYPE_LABEL, type Question, type QType, type Test, type TestSettings } from '../lib/types'
 import { toast } from '../lib/toast'
 import { Badge, Button, Card, Check, ErrorBox, Input, Select, TextArea } from './ui'
@@ -86,7 +86,7 @@ export default function Editor({ test, part, responsesCount, onSaved }: { test: 
               onDelete={() => setDraft((d) => ({ ...d, questions: d.questions.filter((_, j) => j !== i) }))}
               onDuplicate={() =>
                 setDraft((d) => {
-                  const copy: Question = { ...structuredClone(q), id: newId(), options: q.options?.map((o) => ({ ...o, id: newId() })) }
+                  const copy: Question = { ...clone(q), id: newId(), options: q.options?.map((o) => ({ ...o, id: newId() })) }
                   const qs = [...d.questions]
                   qs.splice(i + 1, 0, copy)
                   return { ...d, questions: qs }

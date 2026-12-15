@@ -8,6 +8,8 @@ export default defineConfig({
   base: './',
   plugins: [react(), tailwindcss()],
   build: {
+    // Compatible con iPhones con iOS 14 o más nuevo.
+    target: ['es2020', 'safari14'],
     chunkSizeWarningLimit: 600,
     rolldownOptions: {
       output: {

@@ -293,7 +293,7 @@ export const CV_BUCKET = 'mide-cv'
 /** Sube el CV del candidato a la carpeta de la empresa. Devuelve la ruta. */
 export async function uploadCv(orgId: string, file: File): Promise<string> {
   const ext = (file.name.split('.').pop() ?? 'pdf').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'pdf'
-  const path = `${orgId}/${crypto.randomUUID()}.${ext}`
+  const path = `${orgId}/${typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`}.${ext}`
   ok(await sb().storage.from(CV_BUCKET).upload(path, file, { contentType: file.type || 'application/pdf', upsert: false }))
   return path
 }

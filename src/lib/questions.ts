@@ -1,5 +1,8 @@
 import type { AnswerValue, Kind, Question, QType, Test, TestSettings } from './types'
 
+/** Copia profunda (structuredClone no existe en iPhones viejos). */
+export const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T
+
 export function newId(): string {
   return Math.random().toString(36).slice(2, 10)
 }
