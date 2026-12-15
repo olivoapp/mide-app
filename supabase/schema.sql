@@ -95,12 +95,12 @@ create index if not exists mide_resp_inv_idx on public.mide_responses (invitatio
 -- ---------- Ayudas de permisos ----------
 
 create or replace function public.mide_is_member(o uuid) returns boolean
-language sql stable security definer set search_path = public as $$
+language sql stable security definer set search_path = public, extensions as $$
   select exists (select 1 from mide_members where org_id = o and user_id = auth.uid())
 $$;
 
 create or replace function public.mide_is_admin(o uuid) returns boolean
-language sql stable security definer set search_path = public as $$
+language sql stable security definer set search_path = public, extensions as $$
   select exists (select 1 from mide_members where org_id = o and user_id = auth.uid() and role = 'admin')
 $$;
 
@@ -157,7 +157,7 @@ create policy mide_resp_delete on public.mide_responses for delete to authentica
 -- ---------- Equipo ----------
 
 create or replace function public.mide_create_org(p_name text, p_display text)
-returns uuid language plpgsql security definer set search_path = public as $$
+returns uuid language plpgsql security definer set search_path = public, extensions as $$
 declare new_id uuid;
 begin
   if auth.uid() is null then raise exception 'sin_sesion'; end if;
@@ -168,7 +168,7 @@ begin
 end $$;
 
 create or replace function public.mide_join_org(p_code text, p_display text)
-returns uuid language plpgsql security definer set search_path = public as $$
+returns uuid language plpgsql security definer set search_path = public, extensions as $$
 declare o uuid;
 begin
   if auth.uid() is null then raise exception 'sin_sesion'; end if;
@@ -181,7 +181,7 @@ begin
 end $$;
 
 create or replace function public.mide_new_invite_code(p_org uuid)
-returns text language plpgsql security definer set search_path = public as $$
+returns text language plpgsql security definer set search_path = public, extensions as $$
 declare c text := upper(substr(encode(gen_random_bytes(6), 'hex'), 1, 8));
 begin
   if not mide_is_admin(p_org) then raise exception 'solo_admin'; end if;
@@ -196,7 +196,7 @@ end $$;
 -- dimensión: avg 1-5, pct 0-100, n), overall (0-100) y passed.
 
 create or replace function public.mide_score(q jsonb, a jsonb, s jsonb)
-returns jsonb language plpgsql immutable set search_path = public as $$
+returns jsonb language plpgsql immutable set search_path = public, extensions as $$
 declare
   item jsonb; t text; ans jsonb; pts numeric;
   earned numeric := 0; maxp numeric := 0;
@@ -270,7 +270,7 @@ $$;
 -- ---------- Responder (sin cuenta, con el link) ----------
 
 create or replace function public.mide_open(p_token text)
-returns jsonb language plpgsql stable security definer set search_path = public as $$
+returns jsonb language plpgsql stable security definer set search_path = public, extensions as $$
 declare inv mide_invitations; t mide_tests; org_name text;
 begin
   select * into inv from mide_invitations where token = p_token;
@@ -306,7 +306,7 @@ begin
 end $$;
 
 create or replace function public.mide_start(p_token text)
-returns timestamptz language plpgsql security definer set search_path = public as $$
+returns timestamptz language plpgsql security definer set search_path = public, extensions as $$
 declare inv mide_invitations;
 begin
   select * into inv from mide_invitations where token = p_token for update;
@@ -320,7 +320,7 @@ end $$;
 
 create or replace function public.mide_submit(
   p_token text, p_answers jsonb, p_name text default null, p_email text default null, p_started timestamptz default null)
-returns jsonb language plpgsql security definer set search_path = public as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare
   inv mide_invitations; t mide_tests; sc jsonb; started timestamptz; dur integer;
   anon boolean; who text; mail text; missing integer; lim numeric;
@@ -379,7 +379,7 @@ end $$;
 
 -- Recalificar: si corriges una respuesta correcta después de que ya respondieron.
 create or replace function public.mide_rescore(p_test uuid)
-returns integer language plpgsql security definer set search_path = public as $$
+returns integer language plpgsql security definer set search_path = public, extensions as $$
 declare t mide_tests; n integer;
 begin
   select * into t from mide_tests where id = p_test;
@@ -544,7 +544,7 @@ create policy mide_ev_insert on public.mide_app_events for insert to authenticat
 
 -- Historial automático: postulación y cambios de estado.
 create or replace function public.mide_app_log() returns trigger
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, extensions as $$
 begin
   if tg_op = 'INSERT' then
     insert into mide_app_events (org_id, application_id, kind, detail, actor)
@@ -561,7 +561,7 @@ create trigger mide_app_log after insert or update on public.mide_applications
 
 -- Al terminar una prueba de una postulación: registrar y, si ya no falta ninguna, pasar a "evaluado".
 create or replace function public.mide_after_eval(p_app uuid, p_title text)
-returns void language plpgsql security definer set search_path = public as $$
+returns void language plpgsql security definer set search_path = public, extensions as $$
 declare a mide_applications;
 begin
   select * into a from mide_applications where id = p_app;
@@ -577,7 +577,7 @@ revoke all on function public.mide_after_eval(uuid, text) from public, anon, aut
 -- ---------- Portal de empleos (público) ----------
 
 create or replace function public.mide_vacancy_public(v mide_vacancies) returns jsonb
-language sql stable security definer set search_path = public as $$
+language sql stable security definer set search_path = public, extensions as $$
   select jsonb_build_object(
     'id', v.id, 'title', v.title, 'area', v.area, 'location', v.location, 'modality', v.modality,
     'contract', v.contract, 'salary', v.salary, 'description', v.description, 'functions', v.functions,
@@ -589,7 +589,7 @@ $$;
 revoke all on function public.mide_vacancy_public(mide_vacancies) from public, anon, authenticated;
 
 create or replace function public.mide_jobs(p_slug text)
-returns jsonb language plpgsql stable security definer set search_path = public as $$
+returns jsonb language plpgsql stable security definer set search_path = public, extensions as $$
 declare o mide_orgs;
 begin
   select * into o from mide_orgs where slug = lower(trim(p_slug));
@@ -600,7 +600,7 @@ begin
 end $$;
 
 create or replace function public.mide_job(p_id uuid)
-returns jsonb language plpgsql stable security definer set search_path = public as $$
+returns jsonb language plpgsql stable security definer set search_path = public, extensions as $$
 declare v mide_vacancies; o mide_orgs;
 begin
   select * into v from mide_vacancies where id = p_id;
@@ -614,7 +614,7 @@ end $$;
 
 -- Postularme: guarda el expediente, crea la postulación y asigna la batería de pruebas.
 create or replace function public.mide_apply(p_vacancy uuid, p_profile jsonb, p_cv_path text default null)
-returns jsonb language plpgsql security definer set search_path = public as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare
   v mide_vacancies; mail text; who text; phone text; cand uuid; app mide_applications;
   tid uuid; n integer := 0; cv text; fresh boolean := false;
@@ -667,7 +667,7 @@ end $$;
 
 -- Portal del candidato: estado y pruebas pendientes, con su link secreto.
 create or replace function public.mide_portal(p_token text)
-returns jsonb language plpgsql stable security definer set search_path = public as $$
+returns jsonb language plpgsql stable security definer set search_path = public, extensions as $$
 declare a mide_applications; v mide_vacancies; o mide_orgs;
 begin
   select * into a from mide_applications where portal_token = p_token;
@@ -694,7 +694,7 @@ end $$;
 
 -- El candidato actualiza su CV desde el portal.
 create or replace function public.mide_portal_update(p_token text, p_profile jsonb, p_cv_path text default null)
-returns void language plpgsql security definer set search_path = public as $$
+returns void language plpgsql security definer set search_path = public, extensions as $$
 declare a mide_applications; cv text; who text;
 begin
   select * into a from mide_applications where portal_token = p_token for update;
@@ -716,7 +716,7 @@ end $$;
 
 -- Derecho de eliminación (LOPDP): el candidato borra sus datos de esta empresa.
 create or replace function public.mide_portal_delete(p_token text)
-returns void language plpgsql security definer set search_path = public as $$
+returns void language plpgsql security definer set search_path = public, extensions as $$
 declare a mide_applications;
 begin
   select * into a from mide_applications where portal_token = p_token;
@@ -733,7 +733,7 @@ grant execute on function public.mide_portal_delete(text) to anon, authenticated
 
 -- Al crear una empresa, su dirección del portal sale del nombre.
 create or replace function public.mide_create_org(p_name text, p_display text)
-returns uuid language plpgsql security definer set search_path = public as $$
+returns uuid language plpgsql security definer set search_path = public, extensions as $$
 declare new_id uuid;
 begin
   if auth.uid() is null then raise exception 'sin_sesion'; end if;
@@ -749,7 +749,7 @@ end $$;
 -- Carpeta = id de la empresa. Cualquiera puede subir un CV a una empresa con vacantes
 -- publicadas (PDF o Word, máx. 5 MB); solo el equipo de esa empresa puede verlos.
 create or replace function public.mide_accepts_cv(folder text) returns boolean
-language sql stable security definer set search_path = public as $$
+language sql stable security definer set search_path = public, extensions as $$
   select exists (select 1 from mide_vacancies where org_id::text = folder and status = 'publicada')
 $$;
 grant execute on function public.mide_accepts_cv(text) to anon, authenticated;
